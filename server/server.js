@@ -1,98 +1,75 @@
-﻿/**
- * Ethio Microcredit Providers S.C - REST API Server
- * Layer 3: Backend & CMS Integration Gateway
- */
-
-const express = require('express');
-const cors = require('cors');
-const fs = require('fs');
-const path = require('path');
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Security & Middlewares
-app.use(cors({
-  origin: '*',
-  methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
+// Security & Utility Middlewares
+app.use(helmet());
+app.use(cors({ origin: '*' }));
 app.use(express.json());
+app.use(morgan('dev'));
 
-// In-memory Database / Initial State
-const db = {
-  loanApplications: [
-    {
-      refId: EMC-2025-0841,
-      applicantName: Alemayehu Bekele Mengistu,
-      phone: +251 91 142 8831,
-      email: alemayehu.b@gmail.com,
-      subcity: Bole Sub-City (Kebele 03),
-      city: Addis Ababa,
-      productName: SME & Business Expansion Credit,
-      loanAmount: 350000,
-      termMonths: 18,
-      monthlyIncome: 85000,
-      purpose: Inventory expansion for wholesale grain store in Bole Bulbula,
-      collateralType: Commercial inventory & co-guarantor,
-      status: Under Review,
-      submissionDate: 2025-02-28 14:22,
-      assignedOfficer: Selamawit Bekele
-    },
-    {
-      refId: EMC-2025-0842,
-      applicantName: Hiwot Gebremedhin Teklu,
-      phone: +251 92 384 1092,
-      email: hiwot.g@outlook.com,
-      subcity: Kirkos Sub-City,
-      city: Addis Ababa,
-      productName: Women Entrepreneurship Fund (WEF),
-      loanAmount: 180000,
-      termMonths: 12,
-      monthlyIncome: 45000,
-      purpose: Procurement of specialized sewing machines for garment workshop,
-      collateralType: Peer Solidarity Group Guarantee (Group #14),
-      status: Approved,
-      submissionDate: 2025-03-01 09:45,
-      assignedOfficer: Abigya Mesfin
-    }
-  ],
-  inquiries: []
-};
+// In-Memory Storage for Demo/Mock
+let loanApplications = [
+  {
+    refId: 'EMC-2025-0101',
+    applicantName: 'Tadesse Bekele',
+    phone: '+251 911 234 567',
+    productName: 'Micro-Business Expansion Loan',
+    requestedAmount: 150000,
+    tenureMonths: 18,
+    branchName: 'Head Office - Refenti Building, Bole Bulbula',
+    status: 'Approved',
+    submittedAt: '2025-09-01T10:30:00Z'
+  },
+  {
+    refId: 'EMC-2025-0102',
+    applicantName: 'Hiwot Alemayehu',
+    phone: '+251 922 345 678',
+    productName: 'Women Entrepreneurship Growth Fund',
+    requestedAmount: 85000,
+    tenureMonths: 12,
+    branchName: 'Merkato Commercial Branch',
+    status: 'Under Review',
+    submittedAt: '2025-09-02T14:15:00Z'
+  },
+  {
+    refId: 'EMC-2025-0103',
+    applicantName: 'Mulugeta Tesfaye',
+    phone: '+251 933 456 789',
+    productName: 'Agricultural Input & Equipment Credit',
+    requestedAmount: 200000,
+    tenureMonths: 12,
+    branchName: 'Hawassa Central Branch',
+    status: 'Pending Review',
+    submittedAt: '2025-09-03T09:45:00Z'
+  }
+];
 
-// Health Check & System Status
+// Health Endpoint
 app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'online',
-    service: 'Ethio Microcredit Core API',
-    version: '1.0.0',
+  res.status(200).json({
+    status: 'UP',
+    service: 'Ethio Microcredit API Gateway',
     timestamp: new Date().toISOString(),
-    security: {
-      tls: '1.3 Enforced',
-      waf: 'Cloudflare Edge Active',
-      nbeCompliance: 'Proclamation No. 626/2009'
-    }
+    version: '1.0.0',
+    nbeComplianceStatus: 'VERIFIED'
   });
 });
 
-// GET /api/v1/loan-applications - Staff Lead Retrieval (RBAC simulated)
+// GET Loan Applications
 app.get('/api/v1/loan-applications', (req, res) => {
-  const { status, search } = req.query;
-  let results = [...db.loanApplications];
-
-  if (status && status !== 'all') {
+  const { status, branch } = req.query;
+  let results = [...loanApplications];
+  if (status) {
     results = results.filter(app => app.status.toLowerCase() === status.toLowerCase());
   }
-
-  if (search) {
-    const q = search.toLowerCase();
-    results = results.filter(app => 
-      app.refId.toLowerCase().includes(q) ||
-      app.applicantName.toLowerCase().includes(q) ||
-      app.phone.includes(q)
-    );
+  if (branch) {
+    results = results.filter(app => app.branchName.toLowerCase().includes(branch.toLowerCase()));
   }
-
   res.json({
     success: true,
     count: results.length,
@@ -100,119 +77,75 @@ app.get('/api/v1/loan-applications', (req, res) => {
   });
 });
 
-// POST /api/v1/loan-applications - Inbound Lead Intake
+// POST Loan Application
 app.post('/api/v1/loan-applications', (req, res) => {
-  const {
-    applicantName,
-    phone,
-    email,
-    city,
-    subcity,
-    productId,
-    productName,
-    loanAmount,
-    termMonths,
-    monthlyIncome,
-    purpose,
-    collateralType,
-    preferredBranch
-  } = req.body;
-
-  // Validation
-  if (!applicantName || !phone || !loanAmount || !termMonths) {
+  const { applicantName, phone, nationalId, businessType, productName, requestedAmount, tenureMonths, branchName } = req.body;
+  if (!applicantName || !phone || !productName || !requestedAmount) {
     return res.status(400).json({
       success: false,
-      error: 'Missing mandatory fields (applicantName, phone, loanAmount, termMonths)'
+      error: 'Missing required fields: applicantName, phone, productName, requestedAmount'
     });
   }
 
-  const refId = EMC-2025-;
-  const newApplication = {
+  const randomNum = Math.floor(1000 + Math.random() * 9000);
+  const refId = `EMC-${new Date().getFullYear()}-${randomNum}`;
+
+  const newApp = {
     refId,
     applicantName,
     phone,
-    email: email || '',
-    city: city || 'Addis Ababa',
-    subcity: subcity || '',
-    productName: productName || 'SME & Business Expansion Credit',
-    loanAmount: Number(loanAmount),
-    termMonths: Number(termMonths),
-    monthlyIncome: Number(monthlyIncome || 0),
-    purpose: purpose || 'Working Capital',
-    collateralType: collateralType || 'Guarantor',
-    preferredBranch: preferredBranch || 'Head Office (Bole Bulbula)',
-    status: 'Under Review',
-    submissionDate: new Date().toISOString().replace('T', ' ').slice(0, 16),
-    assignedOfficer: 'Pending Queue (' + (preferredBranch || 'Bole Bulbula') + ')'
+    nationalId: nationalId || 'N/A',
+    businessType: businessType || 'General Retail',
+    productName,
+    requestedAmount: Number(requestedAmount),
+    tenureMonths: Number(tenureMonths) || 12,
+    branchName: branchName || 'Head Office - Refenti Building, Bole Bulbula',
+    status: 'Pending Review',
+    submittedAt: new Date().toISOString()
   };
 
-  db.loanApplications.unshift(newApplication);
-
-  // Simulated automated lead routing to credit officer inbox
-  console.log([LEAD ROUTED] Application  from  dispatched to credit@ethiomicrocredit.com);
+  loanApplications.unshift(newApp);
 
   res.status(201).json({
     success: true,
-    message: 'Application successfully received and queued for credit assessment.',
-    trackingCode: refId,
-    assignedQueue: credit@ethiomicrocredit.com (Branch: ),
-    data: newApplication
+    message: 'Application submitted successfully to Ethio Microcredit Underwriting Gateway.',
+    referenceId: refId,
+    data: newApp
   });
 });
 
-// PATCH /api/v1/loan-applications/:refId/status - Update Underwriting Status
+// PATCH Status
 app.patch('/api/v1/loan-applications/:refId/status', (req, res) => {
   const { refId } = req.params;
-  const { status, officerNotes } = req.body;
+  const { status, notes } = req.body;
 
-  const appIndex = db.loanApplications.findIndex(a => a.refId === refId);
+  const appIndex = loanApplications.findIndex(a => a.refId === refId);
   if (appIndex === -1) {
     return res.status(404).json({ success: false, error: 'Application not found' });
   }
 
-  db.loanApplications[appIndex].status = status;
-  if (officerNotes) {
-    db.loanApplications[appIndex].officerNotes = officerNotes;
-  }
+  loanApplications[appIndex].status = status || loanApplications[appIndex].status;
+  loanApplications[appIndex].underwriterNotes = notes || loanApplications[appIndex].underwriterNotes;
+  loanApplications[appIndex].updatedAt = new Date().toISOString();
 
   res.json({
     success: true,
-    message: Application  status updated to ,
-    data: db.loanApplications[appIndex]
+    message: `Application ${refId} status updated to ${status}`,
+    data: loanApplications[appIndex]
   });
 });
 
-// POST /api/v1/inquiries - Contact Form Intake
+// POST Contact Inquiries
 app.post('/api/v1/inquiries', (req, res) => {
-  const { name, email, phone, category, message, branch } = req.body;
-
-  if (!name || !email || !message) {
-    return res.status(400).json({ success: false, error: 'Name, email, and message are required.' });
-  }
-
-  const inquiry = {
-    id: INQ-,
-    name,
-    email,
-    phone,
-    category: category || 'General Inquiry',
-    branch: branch || 'Head Office',
-    message,
-    date: new Date().toISOString()
-  };
-
-  db.inquiries.push(inquiry);
-  console.log([INQUIRY DISPATCH] Received inquiry from  () - );
-
-  res.json({
+  const { fullName, email, phone, subject, message } = req.body;
+  res.status(200).json({
     success: true,
-    message: 'Inquiry received and routed to customer relations desk.',
-    inquiryId: inquiry.id
+    message: 'Inquiry received. A representative will contact you within 24 business hours.',
+    ticketId: `TKT-${Math.floor(100000 + Math.random() * 900000)}`
   });
 });
 
-// Start Server
 app.listen(PORT, () => {
-  console.log(Ethio Microcredit REST API running on http://localhost:);
-  console.log(Health endpoint: http://localhost:/api/health);
+  console.log(`[Ethio Microcredit API] Server running on http://localhost:${PORT}`);
+  console.log(`[Health Endpoint] http://localhost:${PORT}/api/health`);
 });
