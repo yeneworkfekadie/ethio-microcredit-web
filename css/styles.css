@@ -2250,3 +2250,122 @@ ul {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   TECHNICAL ARCHITECTURE & SECURITY MODAL STYLING
+   ========================================================================== */
+.arch-diagram-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin: 1.5rem 0 2rem 0;
+}
+
+.arch-layer-card {
+  background: var(--slate-900);
+  color: #ffffff;
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: var(--shadow-md);
+  position: relative;
+}
+
+.arch-layer-card.edge-layer {
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  border-color: #f59e0b;
+}
+
+.arch-layer-card.edge-layer::after {
+  content: '▼';
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--accent-gold-400);
+  font-size: 1rem;
+  z-index: 2;
+}
+
+.arch-layer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.arch-layer-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.arch-tag {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-full);
+  font-weight: 700;
+}
+
+.arch-tag.gold {
+  background: rgba(245, 158, 11, 0.2);
+  color: var(--accent-gold-400);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.arch-tag.emerald {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.arch-tag.blue {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+
+.arch-split-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+.arch-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.arch-spec-box {
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+}
+
+.arch-spec-box h4 {
+  font-size: 0.85rem;
+  margin-bottom: 0.35rem;
+  color: var(--primary-900);
+}
+
+.arch-spec-box p {
+  font-size: 0.775rem;
+  color: var(--slate-600);
+  line-height: 1.4;
+}
+
+.api-endpoint-badge {
+  font-family: monospace;
+  font-size: 0.775rem;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  color: #a7f3d0;
+  display: inline-block;
+  margin-top: 0.35rem;
+}

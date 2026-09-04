@@ -66,7 +66,11 @@
         <a href="#contact" class="nav-link" data-i18n="navContact">Contact Us</a>
       </nav>
 
-      <div class="nav-actions">
+            <div class="nav-actions">
+        <button id="archBtn" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; border-color: rgba(255,255,255,0.3); color: var(--color-white);" title="System Architecture & Edge Specs">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px; vertical-align: middle;"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+          Architecture
+        </button>
         <button id="staffPortalNavBtn" class="btn btn-outline-sm" data-i18n="navStaffPortal">
           🔐 Staff Portal
         </button>
@@ -1061,5 +1065,111 @@
   <script src="js/calculator.js"></script>
   <script src="js/admin.js"></script>
   <script src="js/app.js"></script>
+
+  <!-- =========================================================================
+       SYSTEM ARCHITECTURE & SECURITY SPECIFICATIONS MODAL
+       ========================================================================= -->
+  <div id="archModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="archModalHeading" style="display: none;">
+    <div class="modal-dialog modal-lg" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
+      <div class="modal-header">
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span style="font-size: 1.35rem;">🛡️</span>
+            <h3 id="archModalHeading">Decoupled System Architecture & Security Specifications</h3>
+          </div>
+          <p>Enterprise Full-Stack & Edge Infrastructure for Ethio Microcredit Providers S.C</p>
+        </div>
+        <button id="closeArchModalBtn" class="modal-close-btn" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 1.5rem;">
+        <!-- Architecture Diagram Card -->
+        <div style="background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; font-family: monospace; color: #38bdf8; font-size: 0.85rem; line-height: 1.4; overflow-x: auto; white-space: pre;">
+┌────────────────────────────────────────────────────────────────────────┐
+│                        Edge & Security Layer                           │
+│   Cloudflare CDN / WAF | Managed SSL/TLS (HSTS) | DDoS & Bot Armor     │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                                   │ HTTPS / TLS 1.3
+                  ┌────────────────┴────────────────┐
+                  ▼                                 ▼
+      ┌───────────────────────┐         ┌───────────────────────┐
+      │   Frontend Layer      │         │     Backend / API     │
+      │  Single-Page Client   │ ◄─────► │  Node.js REST Gateway │
+      │  Design System & i18n │  HTTPS  │  Auth & RBAC / Helmet │
+      └───────────────────────┘         └───────────┬───────────┘
+                                                    │
+                                     ┌──────────────┴──────────────┐
+                                     ▼                             ▼
+                        ┌────────────────────────┐    ┌────────────────────────┐
+                        │    PostgreSQL RDBMS    │    │     Object Storage     │
+                        │  Encrypted at Rest     │    │  Gov ID / KYC Records  │
+                        │  AES-256 / Audit Logs  │    │  Signed URLs / CMEK    │
+                        └────────────────────────┘    └────────────────────────┘
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+          <div class="arch-layer-card" style="background: var(--color-surface); padding: 1.2rem; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.3);">
+            <div style="font-weight: 700; color: #10b981; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+              <span>🌐</span> Layer 1: Edge & WAF
+            </div>
+            <ul style="font-size: 0.85rem; color: var(--color-text-secondary); line-height: 1.6; padding-left: 1.2rem; margin: 0;">
+              <li><strong>Cloudflare WAF:</strong> OWASP Top 10 rule engine filtering malicious payloads.</li>
+              <li><strong>Bot Mitigation:</strong> Smart challenge integration on lead forms.</li>
+              <li><strong>Zero-Trust TLS:</strong> Modern Cipher suites with Strict-Transport-Security.</li>
+              <li><strong>Edge Caching:</strong> Sub-50ms static asset delivery across Ethiopian ISPs.</li>
+            </ul>
+          </div>
+
+          <div class="arch-layer-card" style="background: var(--color-surface); padding: 1.2rem; border-radius: 8px; border: 1px solid rgba(59, 130, 246, 0.3);">
+            <div style="font-weight: 700; color: #3b82f6; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+              <span>🖥️</span> Layer 2: Frontend Client
+            </div>
+            <ul style="font-size: 0.85rem; color: var(--color-text-secondary); line-height: 1.6; padding-left: 1.2rem; margin: 0;">
+              <li><strong>Bilingual i18n Engine:</strong> Instant client-side English / Amharic switching.</li>
+              <li><strong>Loan Engine:</strong> Reducing-balance amortizer with dynamic schedule calculations.</li>
+              <li><strong>CSP & Security:</strong> Frame-ancestors 'none', XSS payload sanitizer.</li>
+              <li><strong>PWA Ready:</strong> High performance mobile-responsive micro-animations.</li>
+            </ul>
+          </div>
+
+          <div class="arch-layer-card" style="background: var(--color-surface); padding: 1.2rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.3);">
+            <div style="font-weight: 700; color: #f59e0b; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+              <span>⚙️</span> Layer 3: REST API Gateway
+            </div>
+            <ul style="font-size: 0.85rem; color: var(--color-text-secondary); line-height: 1.6; padding-left: 1.2rem; margin: 0;">
+              <li><strong>Express.js / Node:</strong> Microservice ready at <code>/api/v1</code>.</li>
+              <li><strong>Helmet & Rate Limit:</strong> Strict HTTP headers and sliding-window limits.</li>
+              <li><strong>Lead Routing:</strong> Automatic credit officer assignment by branch.</li>
+              <li><strong>Health Endpoints:</strong> <code>/api/health</code> for automated uptime monitors.</li>
+            </ul>
+          </div>
+
+          <div class="arch-layer-card" style="background: var(--color-surface); padding: 1.2rem; border-radius: 8px; border: 1px solid rgba(139, 92, 246, 0.3);">
+            <div style="font-weight: 700; color: #8b5cf6; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+              <span>🗄️</span> Layer 4: Data & Compliance
+            </div>
+            <ul style="font-size: 0.85rem; color: var(--color-text-secondary); line-height: 1.6; padding-left: 1.2rem; margin: 0;">
+              <li><strong>PostgreSQL DDL:</strong> Audited relational tables with foreign-key constraints.</li>
+              <li><strong>AES-256 Storage:</strong> Encrypted financial ledgers and applicant records.</li>
+              <li><strong>Audit Logging:</strong> Immutable trail for underwriter actions and NBE reviews.</li>
+              <li><strong>KYC Vault:</strong> Secure object storage with pre-signed expirable links.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 1rem;">
+          <div style="font-weight: 600; color: var(--color-primary-light); font-size: 0.9rem; margin-bottom: 0.35rem;">
+            National Bank of Ethiopia (NBE) Compliance Guarantee
+          </div>
+          <p style="font-size: 0.82rem; color: var(--color-text-secondary); margin: 0; line-height: 1.5;">
+            The decoupled architecture isolates public inquiries from core internal microfinance ledgers. All credit requests submitted through the portal receive encrypted cryptographic tracking references (<code>EMC-2025-XXXX</code>) and comply with national data localization and confidentiality mandates.
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 0.75rem; padding: 1rem 1.5rem; border-top: 1px solid var(--color-border);">
+        <button id="closeArchModalFooterBtn" class="btn btn-primary" style="padding: 0.5rem 1.25rem;">Close Architecture View</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>
