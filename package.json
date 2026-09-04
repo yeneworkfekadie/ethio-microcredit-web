@@ -1,0 +1,35 @@
+{
+  "name": "ethio-microcredit-web",
+  "version": "1.0.0",
+  "description": "Ethio Microcredit Providers S.C - Enterprise Web Platform & API Gateway",
+  "main": "server/server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host --port 8080",
+    "build": "vite build",
+    "preview": "vite preview --port 8080",
+    "start": "node server/server.js",
+    "server": "node server/server.js",
+    "dev:all": "concurrently \"npm run dev\" \"npm run server\""
+  },
+  "keywords": [
+    "microcredit",
+    "microfinance",
+    "ethiopia",
+    "fintech",
+    "banking"
+  ],
+  "author": "Ethio Microcredit Providers S.C",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "morgan": "^1.10.0"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "vite": "^5.4.2"
+  }
+}
