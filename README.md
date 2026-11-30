@@ -5,6 +5,14 @@
 [![License: NBE Regulated](https://img.shields.io/badge/Regulated-National%20Bank%20of%20Ethiopia-0D4A36.svg)](https://nbe.gov.et/)
 [![Version](https://img.shields.io/badge/Version-1.0.0-D97706.svg)](https://github.com/yeneworkfekadie/ethio-microcredit-web)
 
+<p align="center">
+  <a href="https://ethio-microcredit-web.vercel.app/" target="_blank" rel="noopener noreferrer">
+    <img src="docs/preview-mockup.svg" alt="Ethio Microcredit Web Platform Live Preview" width="100%" />
+  </a>
+  <br />
+  <sub>📱 <b>Click the preview above to explore the live web platform</b> &bull; Bilingual English / አማርኛ &bull; Interactive Loan Estimator</sub>
+</p>
+
 **Live Deployment:** [https://ethio-microcredit-web.vercel.app/](https://ethio-microcredit-web.vercel.app/)
 
 ---
