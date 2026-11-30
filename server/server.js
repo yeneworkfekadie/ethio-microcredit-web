@@ -96,8 +96,8 @@ async function getDbOrRespond(res) {
   if (!hasDatabaseConfig()) {
     res.status(503).json({
       success: false,
-      code: 'DATABASE_NOT_CONFIGURED',
-      error: 'PostgreSQL database is not configured yet. Connect Postgres in Vercel Storage or set DATABASE_URL.',
+      code: 'SERVICE_UNAVAILABLE',
+      error: 'Service is currently in preview mode and persistent storage is unavailable.',
     });
     return null;
   }
@@ -136,7 +136,7 @@ async function requireStaffAuth(req, res, next) {
       return res.status(503).json({
         success: false,
         code: 'AUTH_NOT_CONFIGURED',
-        error: 'Staff authentication secret (JWT_SECRET) is not configured on the server.',
+        error: 'Staff authentication is temporarily unavailable. Please contact the system administrator.',
       });
     }
 
@@ -173,18 +173,12 @@ function requireStaffRole(...allowedRoles) {
 
 // Health Endpoint
 app.get('/api/health', async (_req, res) => {
-  const authConfigured = hasAuthSecret();
-
   if (!hasDatabaseConfig()) {
     return res.status(200).json({
       status: 'UP',
-      service: 'Ethio Microcredit API Gateway',
-      database: 'not_configured',
-      storageMode: 'unconfigured',
-      authConfigured,
+      service: 'Ethio Microcredit Portal',
       timestamp: new Date().toISOString(),
       version: '1.0.0',
-      nbeComplianceStatus: 'VERIFIED',
     });
   }
 
@@ -193,22 +187,16 @@ app.get('/api/health', async (_req, res) => {
     await db.query('SELECT 1');
     return res.status(200).json({
       status: 'UP',
-      service: 'Ethio Microcredit API Gateway',
-      database: 'connected',
-      storageMode: 'postgresql',
-      authConfigured,
+      service: 'Ethio Microcredit Portal',
       timestamp: new Date().toISOString(),
       version: '1.0.0',
-      nbeComplianceStatus: 'VERIFIED',
     });
   } catch (err) {
     console.error('Database healthcheck failed:', err);
     return res.status(503).json({
       status: 'DEGRADED',
-      service: 'Ethio Microcredit API Gateway',
-      database: 'error',
-      authConfigured,
-      error: 'Database connection failed',
+      service: 'Ethio Microcredit Portal',
+      error: 'Service health check failed',
       timestamp: new Date().toISOString(),
       version: '1.0.0',
     });
@@ -256,7 +244,7 @@ app.post('/api/v1/auth/setup', async (req, res) => {
       return res.status(503).json({
         success: false,
         code: 'AUTH_NOT_CONFIGURED',
-        error: 'Set JWT_SECRET in your server / Vercel environment variables before creating staff accounts.',
+        error: 'Staff authentication is temporarily unavailable. Please contact the system administrator.',
       });
     }
 
@@ -338,7 +326,7 @@ app.post('/api/v1/auth/login', async (req, res) => {
       return res.status(503).json({
         success: false,
         code: 'AUTH_NOT_CONFIGURED',
-        error: 'Set JWT_SECRET in your server / Vercel environment variables to enable Staff Portal login.',
+        error: 'Staff authentication is temporarily unavailable. Please contact the system administrator.',
       });
     }
 

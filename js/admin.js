@@ -93,8 +93,8 @@ export class StaffPortalManager {
       if (authPanel) authPanel.style.display = "none";
       if (dashboardPanel) dashboardPanel.style.display = "block";
       if (sessionBar) sessionBar.style.display = "flex";
-      if (userIdentity) userIdentity.textContent = "Preview Mode (Sample Data)";
-      if (userBranch) userBranch.textContent = "Connect PostgreSQL + JWT_SECRET on Vercel for live staff auth";
+      if (userIdentity) userIdentity.textContent = "Preview Mode (Sample Records)";
+      if (userBranch) userBranch.textContent = "Offline demonstration mode — changes apply to this session only";
       if (addUserToggleBtn) addUserToggleBtn.style.display = "none";
       if (logoutBtn) logoutBtn.style.display = "none";
       if (createUserCard) createUserCard.style.display = "none";
@@ -109,9 +109,12 @@ export class StaffPortalManager {
       if (createUserCard) createUserCard.style.display = "none";
 
       if (authAlert) {
-        if (!this.authConfigured) {
+        if (this.connectionError) {
           authAlert.style.display = "block";
-          authAlert.textContent = "JWT_SECRET is not set on the server yet. Add JWT_SECRET in Vercel Project Environment Variables and redeploy.";
+          authAlert.textContent = this.connectionError;
+        } else if (!this.authConfigured) {
+          authAlert.style.display = "block";
+          authAlert.textContent = "Staff authentication is temporarily unavailable. Please contact your system administrator.";
         } else {
           authAlert.style.display = "none";
         }
@@ -124,7 +127,7 @@ export class StaffPortalManager {
         if (setupForm) setupForm.style.display = "flex";
       } else {
         if (authHeading) authHeading.textContent = "Staff Portal Sign In";
-        if (authSubheading) authSubheading.textContent = "Authorized Ethio Microcredit personnel only. Protected by encrypted session cookies & NBE audit logging.";
+        if (authSubheading) authSubheading.textContent = "Authorized Ethio Microcredit personnel only. Protected by encrypted sessions & NBE audit logging.";
         if (loginForm) loginForm.style.display = "flex";
         if (setupForm) setupForm.style.display = "none";
       }
@@ -151,6 +154,7 @@ export class StaffPortalManager {
   }
 
   async checkSession({ silent = false } = {}) {
+    this.connectionError = "";
     this.setDbBadge("loading", "Checking Session...");
     try {
       const session = await fetchStaffSession();
@@ -161,7 +165,7 @@ export class StaffPortalManager {
       this.currentUser = session.authenticated ? session.user : null;
 
       if (this.currentUser) {
-        this.setDbBadge("live", "Live PostgreSQL · Authenticated");
+        this.setDbBadge("live", "Live · Authenticated");
         this.renderPortalView();
         await this.loadApplications({ silent: true });
       } else {
@@ -173,20 +177,31 @@ export class StaffPortalManager {
         this.renderPortalView();
       }
     } catch (err) {
-      const isUnconfigured = err?.status === 503;
-      const isNetworkOffline = !err?.status || err?.name === "TypeError";
-      if (isUnconfigured || isNetworkOffline) {
+      const isStaticOrUnconfigured =
+        err?.status === 503 ||
+        err?.status === 404 ||
+        window.location.protocol === "file:";
+
+      if (isStaticOrUnconfigured) {
         this.isLiveDb = false;
         this.previewMode = true;
         this.currentUser = null;
         this.applications = [...DIGAF_DATA.sampleApplications];
-        this.setDbBadge(
-          "fallback",
-          isUnconfigured ? "Preview Mode (DB Not Configured)" : "Preview Mode (API Offline)"
-        );
+        this.setDbBadge("fallback", "Preview Mode");
         this.renderPortalView();
         if (!silent) {
-          this.showToast("Database not configured yet — showing local preview mode.");
+          this.showToast("Running in offline preview mode — sample leads loaded.");
+        }
+      } else if (!err?.status || err?.name === "TypeError") {
+        this.isLiveDb = false;
+        this.previewMode = false;
+        this.currentUser = null;
+        this.applications = [];
+        this.connectionError = "Unable to reach the server. Please check your internet connection and reopen or refresh the portal.";
+        this.setDbBadge("locked", "Connection Unavailable");
+        this.renderPortalView();
+        if (!silent) {
+          this.showToast("Unable to connect to the server — please check your connection.");
         }
       } else {
         this.setDbBadge("locked", "Session Check Failed");
@@ -214,11 +229,11 @@ export class StaffPortalManager {
       const records = await fetchLoanApplications();
       this.applications = records;
       this.isLiveDb = true;
-      this.setDbBadge("live", "Live PostgreSQL · Authenticated");
+      this.setDbBadge("live", "Live · Authenticated");
       this.renderStats();
       this.renderTable();
       if (!silent) {
-        this.showToast(`Loaded ${records.length} application(s) from PostgreSQL.`);
+        this.showToast(`Synced ${records.length} application record(s).`);
       }
     } catch (err) {
       if (err?.status === 401) {
@@ -232,14 +247,15 @@ export class StaffPortalManager {
         return;
       }
 
-      if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
+      if (err?.status === 503 || err?.status === 404) {
         this.isLiveDb = false;
         this.previewMode = true;
         this.applications = [...DIGAF_DATA.sampleApplications];
         this.setDbBadge("fallback", "Preview Mode");
         this.renderPortalView();
       } else if (!silent) {
-        this.showToast(err.message || "Failed to load loan applications.");
+        this.setDbBadge("locked", "Sync Error");
+        this.showToast(err?.message || "Unable to sync applications. Please try again.");
       }
     }
   }
@@ -488,7 +504,7 @@ export class StaffPortalManager {
       this.showToast(
         result.persisted
           ? successMessage
-          : `${successMessage} (Saved locally — connect PostgreSQL for persistence)`
+          : `${successMessage} (Saved for this session only)`
       );
     } catch (err) {
       if (err?.status === 401) {
@@ -558,7 +574,7 @@ export class StaffPortalManager {
       this.applications[idx].underwriterNotes = notes;
     }
     this.isLiveDb = true;
-    this.setDbBadge("live", "Live PostgreSQL · Authenticated");
+    this.setDbBadge("live", "Live · Authenticated");
     this.renderStats();
     this.renderTable();
     return { persisted: true };

@@ -134,7 +134,7 @@ export const I18N_DICT = {
     optCollateralMachinery: "Commercial Inventory / Vehicle / Machinery",
     optCollateralOther: "Co-Guarantor with Kebele ID & Income Proof",
     labelTurnstile: "Security Verification: Human Applicant Check",
-    turnstileVerified: "Cloudflare Turnstile Verified (Zero-Trust Protected)",
+    turnstileVerified: "I confirm I am a human applicant",
     labelConsent: "I hereby certify that all information provided is true and consent to Ethio Microcredit conducting statutory credit reference checks in accordance with NBE regulations.",
     btnNext: "Proceed to Next Step →",
     btnPrev: "← Back",
@@ -178,7 +178,7 @@ export const I18N_DICT = {
     optCatComplaints: "Customer Feedback & Compliance",
 
     // Staff Portal / Admin Modal
-    staffModalTitle: "Ethio Microcredit Operations Portal (Staff Demo)",
+    staffModalTitle: "Ethio Microcredit Operations Portal",
     staffModalSubtitle: "Real-time inbound loan application review & underwriting lead management dashboard",
     staffTotalApps: "Total Applications",
     staffPendingReview: "Under Review",
@@ -212,7 +212,7 @@ export const I18N_DICT = {
     footerLegalTitle: "Governance & Disclosures",
     footerContactTitle: "Headquarters Contact",
     footerNbeNotice: "Licensed and regulated by the National Bank of Ethiopia (NBE) under the Microfinance Business Proclamation No. 626/2009. All credit offerings subject to underwriting approval.",
-    footerCopyright: "© 2025 Ethio Microcredit Providers S.C. All rights reserved."
+    footerCopyright: "© 2026 Ethio Microcredit Providers S.C. All rights reserved."
   },
 
   am: {
@@ -348,7 +348,7 @@ export const I18N_DICT = {
     optCollateralMachinery: "የንግድ እቃ ክምችት / መኪና / ማሽነሪ",
     optCollateralOther: "የቀበሌ መታወቂያ እና ገቢ ያለው ዋስ",
     labelTurnstile: "የደህንነት ማረጋገጫ፡ የሰው መሆን ማረጋገጫ",
-    turnstileVerified: "በክላውድፍሌር የደህንነት ስርዓት የተረጋገጠ",
+    turnstileVerified: "ሰው መሆኔን አረጋግጣለሁ",
     labelConsent: "የሰጠሁት መረጃ በሙሉ ትክክለኛ መሆኑን እያረጋገጥኩ፤ ኢትዮ ማይክሮክሬዲት በብሔራዊ ባንክ መመሪያ መሰረት አስፈላጊውን የብድር ታሪክ ማጣራት እንዲያደርግ ፈቅጃለሁ።",
     btnNext: "ቀጣይ ደረጃ →",
     btnPrev: "← ወደ ኋላ",
@@ -426,7 +426,7 @@ export const I18N_DICT = {
     footerLegalTitle: "ህጋዊ መግለጫዎች እና አስተዳደር",
     footerContactTitle: "የዋና መስሪያ ቤት አድራሻ",
     footerNbeNotice: "በኢትዮጵያ ብሔራዊ ባንክ በማይክሮፋይናንስ አዋጅ ቁጥር 626/2001 መሰረት ፈቃድ የተሰጠው እና የሚተዳደር። ሁሉም የብድር አገልግሎቶች በመመሪያው መሰረት ይሰጣሉ።",
-    footerCopyright: "© 2025 ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ. መብቱ በህግ የተጠበቀ ነው።"
+    footerCopyright: "© 2026 ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ. መብቱ በህግ የተጠበቀ ነው።"
   }
 };
 

@@ -4,6 +4,7 @@ import { currentLanguage, initLanguage, setLanguage, t } from "./i18n.js";
 import { LoanCalculator } from "./calculator.js";
 import { StaffPortalManager, escapeHtml, getStatusBadgeHTML } from "./admin.js";
 import { createLoanApplication, fetchLoanApplicationByRef, submitContactInquiry } from "./api.js";
+import { buildInstitutionalPdfBlob } from "./pdf.js";
 
 class AppManager {
   constructor() {
@@ -376,21 +377,18 @@ class AppManager {
   }
 
   triggerDocDownload(doc) {
-    // Generate a downloadable text/PDF stub representation
     const title = doc.titleEn;
-    const content = `ETHIO MICROCREDIT PROVIDERS S.C\nOfficial Institutional Document\n\nTitle: ${doc.titleEn}\nCategory: ${doc.category}\nDate: ${doc.date}\nAuditor/Issuer: ${doc.auditor}\nFile Verification: NBE-EMC-VERIFIED-2025\n\nSummary:\n${doc.descriptionEn}\n\nThis is an official public disclosure archive from Ethio Microcredit Providers S.C (Addis Ababa, Ethiopia).`;
-    
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const blob = buildInstitutionalPdfBlob(doc);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Ethio_Microcredit_${doc.id.toUpperCase()}_Official.txt`;
+    a.download = `Ethio_Microcredit_${doc.id.toUpperCase()}_Official.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    this.showToast(`Downloading "${title}"...`);
+    this.showToast(`Downloading "${title}" PDF...`);
   }
 
   bindDocPreviewModal() {
@@ -781,7 +779,7 @@ class AppManager {
     const turnstile = document.getElementById("turnstileCheckbox");
 
     if (!turnstile || !turnstile.checked) {
-      this.showToast("Please complete the Cloudflare Turnstile human applicant check.");
+      this.showToast("Please complete the human applicant verification check.");
       return;
     }
 
@@ -838,7 +836,12 @@ class AppManager {
       savedApp = response.data;
       persisted = true;
     } catch (err) {
-      if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
+      const isPreviewEnvironment =
+        err?.status === 503 ||
+        (err?.status === 404 && !err?.code) ||
+        window.location.protocol === "file:";
+
+      if (isPreviewEnvironment) {
         const fallbackRefId = `EMC-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
         savedApp = {
           refId: fallbackRefId,
@@ -848,7 +851,11 @@ class AppManager {
           assignedOfficer: "Pending Queue (" + branch + ")"
         };
       } else {
-        this.showToast(err.message || "Failed to submit application.");
+        const msg =
+          !err?.status || err?.name === "TypeError"
+            ? "Network error — unable to reach server. Please check your connection and try again."
+            : err.message || "Failed to submit application.";
+        this.showToast(msg);
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.textContent = originalBtnText;
@@ -862,7 +869,7 @@ class AppManager {
       }
     }
 
-    // Sync into Staff Portal view
+    // Sync into Staff Portal view if signed in or in preview mode
     if (window.staffPortalManager && savedApp) {
       window.staffPortalManager.addApplication(savedApp);
     }
@@ -881,8 +888,8 @@ class AppManager {
 
     this.showToast(
       persisted
-        ? `Application ${refId} saved and dispatched to Ethio Microcredit Gateway!`
-        : `Application ${refId} submitted in preview mode (connect PostgreSQL on Vercel to persist).`
+        ? `Application ${refId} saved and dispatched to Ethio Microcredit!`
+        : `Application ${refId} submitted in offline preview mode.`
     );
   }
 
@@ -932,11 +939,20 @@ class AppManager {
         this.showToast(`Inquiry ${res.ticketId} saved! Routed to ${category} dispatch queue.`);
         form.reset();
       } catch (err) {
-        if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
-          this.showToast(`Inquiry from ${name} received in preview mode (connect PostgreSQL to persist).`);
+        const isPreviewEnvironment =
+          err?.status === 503 ||
+          (err?.status === 404 && !err?.code) ||
+          window.location.protocol === "file:";
+
+        if (isPreviewEnvironment) {
+          this.showToast(`Inquiry from ${name} received in offline preview mode.`);
           form.reset();
         } else {
-          this.showToast(err.message || "Could not send inquiry. Please verify your details.");
+          const msg =
+            !err?.status || err?.name === "TypeError"
+              ? "Network error — unable to reach server. Please check your connection and try again."
+              : err.message || "Could not send inquiry. Please verify your details.";
+          this.showToast(msg);
         }
       } finally {
         if (submitBtn) {
@@ -1049,21 +1065,34 @@ class AppManager {
     }
 
     let appRecord = null;
-    let sourceLabel = "Live PostgreSQL";
+    let sourceLabel = "Live Status";
     let notFound = false;
 
     try {
       appRecord = await fetchLoanApplicationByRef(cleanRef);
     } catch (err) {
-      if (err?.status === 404) {
+      const isStatic404 = err?.status === 404 && err?.message?.includes("status 404");
+      const isPreviewEnvironment =
+        err?.status === 503 ||
+        isStatic404 ||
+        window.location.protocol === "file:";
+
+      if (err?.status === 404 && !isStatic404) {
         notFound = true;
-      } else if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
+      } else if (isPreviewEnvironment) {
         sourceLabel = "Preview Mode";
-        const localList = window.staffPortalManager?.applications || DIGAF_DATA.sampleApplications;
+        const localList =
+          window.staffPortalManager?.previewMode && window.staffPortalManager?.applications?.length
+            ? window.staffPortalManager.applications
+            : DIGAF_DATA.sampleApplications;
         appRecord = localList.find(a => a.refId.toUpperCase() === cleanRef) || null;
         if (!appRecord) notFound = true;
       } else {
-        container.innerHTML = `<div class="track-result-card"><p class="text-sm text-slate-700">${escapeHtml(err.message || "Unable to look up reference ID.")}</p></div>`;
+        const msg =
+          !err?.status || err?.name === "TypeError"
+            ? "Unable to reach server. Please check your connection and try again."
+            : err.message || "Unable to look up reference ID.";
+        container.innerHTML = `<div class="track-result-card"><p class="text-sm text-slate-700">${escapeHtml(msg)}</p></div>`;
         if (searchBtn) {
           searchBtn.disabled = false;
           searchBtn.textContent = originalText;
