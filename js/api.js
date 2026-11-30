@@ -1,11 +1,12 @@
 // Shared API Client for Ethio Microcredit Providers S.C
 
 export class ApiError extends Error {
-  constructor(message, status = 500, code = 'API_ERROR') {
+  constructor(message, status = 500, code = 'API_ERROR', retryAfterSeconds = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -30,7 +31,8 @@ async function apiRequest(path, options = {}) {
     throw new ApiError(
       payload?.error || `Request failed with status ${response.status}`,
       response.status,
-      payload?.code || 'HTTP_ERROR'
+      payload?.code || 'HTTP_ERROR',
+      payload?.retryAfterSeconds ?? null
     );
   }
 

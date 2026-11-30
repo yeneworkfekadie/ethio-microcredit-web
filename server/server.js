@@ -22,6 +22,7 @@ import {
   verifyPassword,
   verifySessionToken,
 } from './auth.js';
+import { createRateLimiter, requireHumanSubmission } from './security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,6 +31,7 @@ dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 
 const ALLOWED_STATUSES = [
@@ -51,6 +53,39 @@ app.use(express.json());
 if (!process.env.VERCEL) {
   app.use(morgan('dev'));
 }
+
+const limitLoanIntake = createRateLimiter({
+  scope: 'loan_intake',
+  limit: 5,
+  windowSeconds: 900,
+  message:
+    'Too many loan application submissions from your network. Please wait a few minutes or call +251 11 555 0190.',
+});
+
+const limitInquiries = createRateLimiter({
+  scope: 'inquiries',
+  limit: 5,
+  windowSeconds: 900,
+  message:
+    'Too many inquiry submissions from your network. Please wait a few minutes before sending another message.',
+});
+
+const limitApplicationLookup = createRateLimiter({
+  scope: 'application_lookup',
+  limit: 20,
+  windowSeconds: 300,
+  message: 'Too many status lookup attempts. Please wait a few minutes before checking again.',
+});
+
+const limitAuthAttempts = createRateLimiter({
+  scope: 'staff_auth',
+  limit: 10,
+  windowSeconds: 900,
+  message: 'Too many authentication attempts. Please wait 15 minutes before trying again.',
+});
+
+const guardLoanIntake = requireHumanSubmission({ scope: 'loan_intake' });
+const guardInquiries = requireHumanSubmission({ scope: 'inquiries' });
 
 function assignOfficerForBranch(branch = '') {
   const normalized = branch.toLowerCase();
@@ -231,7 +266,7 @@ app.get('/api/v1/auth/me', async (req, res) => {
 });
 
 // One-time initial Administrator setup (only permitted when staff_users table is empty)
-app.post('/api/v1/auth/setup', async (req, res) => {
+app.post('/api/v1/auth/setup', limitAuthAttempts, async (req, res) => {
   let outcome = 'success';
   let client;
 
@@ -313,7 +348,7 @@ app.post('/api/v1/auth/setup', async (req, res) => {
   }
 });
 
-app.post('/api/v1/auth/login', async (req, res) => {
+app.post('/api/v1/auth/login', limitAuthAttempts, async (req, res) => {
   const startedAt = performance.now();
   let outcome = 'success';
 
@@ -542,7 +577,7 @@ app.get('/api/v1/loan-applications', requireStaffAuth, async (req, res) => {
 });
 
 // GET Single Loan Application by Reference ID (Public returns masked status; Staff returns full record)
-app.get('/api/v1/loan-applications/:refId', async (req, res) => {
+app.get('/api/v1/loan-applications/:refId', limitApplicationLookup, async (req, res) => {
   const startedAt = performance.now();
   let outcome = 'success';
 
@@ -586,7 +621,7 @@ app.get('/api/v1/loan-applications/:refId', async (req, res) => {
 });
 
 // POST Loan Application (Public intake)
-app.post('/api/v1/loan-applications', async (req, res) => {
+app.post('/api/v1/loan-applications', guardLoanIntake, limitLoanIntake, async (req, res) => {
   const startedAt = performance.now();
   let outcome = 'success';
   let metricProduct = 'unknown';
@@ -806,7 +841,7 @@ app.patch(
 );
 
 // POST Contact Inquiries (Public)
-app.post('/api/v1/inquiries', async (req, res) => {
+app.post('/api/v1/inquiries', guardInquiries, limitInquiries, async (req, res) => {
   const startedAt = performance.now();
   let outcome = 'success';
 

@@ -1,4 +1,5 @@
 // DIGAF Microcredit Providers S.C - Core Application Engine
+import { initBotId } from "botid/client/core";
 import { DIGAF_DATA } from "./data.js";
 import { currentLanguage, initLanguage, setLanguage, t } from "./i18n.js";
 import { LoanCalculator } from "./calculator.js";
@@ -12,11 +13,14 @@ class AppManager {
     this.activeProductFilter = "all";
     this.activeDocFilter = "all";
     this.activeBranchFilter = "all";
+    this.appFormOpenedAt = Date.now();
+    this.contactFormReadyAt = Date.now();
     this.init();
   }
 
   init() {
     initLanguage();
+    this.initBotProtection();
     this.bindNavigation();
     this.renderProducts();
     this.renderLeadership();
@@ -39,6 +43,31 @@ class AppManager {
       this.renderBranches();
       this.populateAppFormProducts();
     });
+  }
+
+  initBotProtection() {
+    try {
+      const host = window.location.hostname || "";
+      const isLocalOrFile =
+        window.location.protocol === "file:" ||
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "[::1]" ||
+        host === "";
+
+      if (isLocalOrFile) return;
+
+      initBotId({
+        protect: [
+          { path: "/api/v1/loan-applications", method: "POST" },
+          { path: "/api/v1/inquiries", method: "POST" },
+          { path: "/api/v1/auth/login", method: "POST" },
+          { path: "/api/v1/auth/setup", method: "POST" },
+        ],
+      });
+    } catch {
+      // Ignore client protection setup errors in unsupported environments
+    }
   }
 
   bindNavigation() {
@@ -801,6 +830,7 @@ class AppManager {
     const income = parseFloat(document.getElementById("appMonthlyIncomeInput").value);
     const collateral = document.getElementById("appCollateralSelect").value;
     const branch = document.getElementById("appBranchSelect").value;
+    const companyWebsite = document.getElementById("appHpWebsite")?.value || "";
 
     const matchedProd = DIGAF_DATA.products.find(p => p.id === prodId) || DIGAF_DATA.products[0];
     const submitBtn = document.getElementById("appSubmitBtn");
@@ -832,7 +862,11 @@ class AppManager {
     let persisted = false;
 
     try {
-      const response = await createLoanApplication(payload);
+      const response = await createLoanApplication({
+        ...payload,
+        companyWebsite,
+        formStartedAt: this.appFormOpenedAt,
+      });
       savedApp = response.data;
       persisted = true;
     } catch (err) {
@@ -894,6 +928,7 @@ class AppManager {
   }
 
   resetAppForm() {
+    this.appFormOpenedAt = Date.now();
     const form = document.getElementById("loanIntakeForm");
     if (form) form.reset();
     document.getElementById("appFormContent").style.display = "block";
@@ -913,6 +948,8 @@ class AppManager {
     const form = document.getElementById("contactForm");
     if (!form) return;
 
+    this.contactFormReadyAt = Date.now();
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.getElementById("contactNameInput").value.trim();
@@ -920,6 +957,7 @@ class AppManager {
       const email = document.getElementById("contactEmailInput").value.trim();
       const category = document.getElementById("contactCategorySelect").value;
       const message = document.getElementById("contactMessageInput").value.trim();
+      const companyWebsite = document.getElementById("contactHpWebsite")?.value || "";
       const submitBtn = form.querySelector('button[type="submit"]');
       const originalText = submitBtn ? submitBtn.textContent : "";
 
@@ -934,10 +972,13 @@ class AppManager {
           phone,
           email,
           category,
-          message
+          message,
+          companyWebsite,
+          formStartedAt: this.contactFormReadyAt,
         });
         this.showToast(`Inquiry ${res.ticketId} saved! Routed to ${category} dispatch queue.`);
         form.reset();
+        this.contactFormReadyAt = Date.now();
       } catch (err) {
         const isPreviewEnvironment =
           err?.status === 503 ||
@@ -947,6 +988,7 @@ class AppManager {
         if (isPreviewEnvironment) {
           this.showToast(`Inquiry from ${name} received in offline preview mode.`);
           form.reset();
+          this.contactFormReadyAt = Date.now();
         } else {
           const msg =
             !err?.status || err?.name === "TypeError"

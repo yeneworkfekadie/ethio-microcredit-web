@@ -299,6 +299,15 @@ async function bootstrapDatabase(db) {
       value TEXT,
       updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS rate_limit_buckets (
+      bucket_key VARCHAR(200) PRIMARY KEY,
+      hit_count INT NOT NULL DEFAULT 1,
+      reset_at TIMESTAMP WITH TIME ZONE NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_rate_limit_buckets_reset_at
+      ON rate_limit_buckets(reset_at);
   `);
 
   for (const prod of DEFAULT_PRODUCTS) {

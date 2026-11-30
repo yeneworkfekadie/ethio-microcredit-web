@@ -516,6 +516,10 @@
           <div class="contact-form-panel">
             <h3 style="font-size: 1.4rem; margin-bottom: 1.5rem;" data-i18n="contactFormTitle">Send a Direct Inquiry</h3>
             <form id="contactForm" class="contact-form">
+              <div class="hp-field" aria-hidden="true">
+                <label for="contactHpWebsite">Company Website</label>
+                <input type="text" id="contactHpWebsite" name="companyWebsite" tabindex="-1" autocomplete="off">
+              </div>
               <div class="form-row-2">
                 <div class="form-group">
                   <label for="contactNameInput" class="form-label" data-i18n="contactName">Your Full Name *</label>
@@ -741,6 +745,10 @@
           </div>
 
           <form id="loanIntakeForm">
+            <div class="hp-field" aria-hidden="true">
+              <label for="appHpWebsite">Company Website</label>
+              <input type="text" id="appHpWebsite" name="companyWebsite" tabindex="-1" autocomplete="off">
+            </div>
             <!-- STEP 1: Personal & Contact -->
             <div id="appStep1" class="wizard-step active">
               <div class="form-group">
