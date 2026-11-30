@@ -1058,64 +1058,139 @@
             </form>
           </div>
 
-          <!-- Lead Metrics Strip -->
-          <div class="staff-stats-strip">
-            <div class="staff-s-box">
-              <span class="label" data-i18n="staffTotalApps">Total Inbound Apps</span>
-              <span id="staffStatTotal" class="val">4</span>
+          <!-- Workspace Switcher Tabs -->
+          <div class="staff-workspace-tabs" role="tablist" aria-label="Staff Portal Views">
+            <button id="staffTabAppsBtn" type="button" class="staff-workspace-tab active" role="tab" aria-selected="true" data-tab="applications">
+              <span>📋</span> <span data-i18n="staffTabApps">Loan Applications</span>
+              <span id="staffTabAppsBadge" class="staff-tab-badge">0</span>
+            </button>
+            <button id="staffTabInquiriesBtn" type="button" class="staff-workspace-tab" role="tab" aria-selected="false" data-tab="inquiries">
+              <span>📨</span> <span data-i18n="staffTabInquiries">Customer Inquiries</span>
+              <span id="staffTabInquiriesBadge" class="staff-tab-badge">0</span>
+            </button>
+          </div>
+
+          <div id="staffAppsSection">
+            <!-- Lead Metrics Strip -->
+            <div class="staff-stats-strip">
+              <div class="staff-s-box">
+                <span class="label" data-i18n="staffTotalApps">Total Inbound Apps</span>
+                <span id="staffStatTotal" class="val">4</span>
+              </div>
+              <div class="staff-s-box">
+                <span class="label" data-i18n="staffPendingReview">Under Review</span>
+                <span id="staffStatReview" class="val" style="color: #b45309;">2</span>
+              </div>
+              <div class="staff-s-box">
+                <span class="label" data-i18n="staffApproved">Approved</span>
+                <span id="staffStatApproved" class="val" style="color: #166534;">2</span>
+              </div>
+              <div class="staff-s-box">
+                <span class="label" data-i18n="staffDisbursedVal">Disbursed Capital</span>
+                <span id="staffStatDisbursed" class="val" style="color: var(--primary-700);">ETB 260,000</span>
+              </div>
             </div>
-            <div class="staff-s-box">
-              <span class="label" data-i18n="staffPendingReview">Under Review</span>
-              <span id="staffStatReview" class="val" style="color: #b45309;">2</span>
+
+            <!-- Controls Bar -->
+            <div class="staff-controls-bar">
+              <div class="staff-filter-tabs">
+                <button class="staff-filter-btn active" data-filter="all" data-i18n="staffBtnFilterAll">All Leads</button>
+                <button class="staff-filter-btn" data-filter="pending" data-i18n="staffBtnFilterPending">Under Review</button>
+                <button class="staff-filter-btn" data-filter="approved" data-i18n="staffBtnFilterApproved">Approved</button>
+              </div>
+
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <input type="text" id="staffSearchInput" class="staff-search-input" placeholder="Search applicant, Ref ID...">
+                <button id="staffRefreshBtn" type="button" class="btn btn-outline-sm">
+                  🔄 Refresh
+                </button>
+                <button id="staffExportBtn" type="button" class="btn btn-outline-sm" data-i18n="staffBtnExport">
+                  📊 Export CSV
+                </button>
+              </div>
             </div>
-            <div class="staff-s-box">
-              <span class="label" data-i18n="staffApproved">Approved</span>
-              <span id="staffStatApproved" class="val" style="color: #166534;">2</span>
-            </div>
-            <div class="staff-s-box">
-              <span class="label" data-i18n="staffDisbursedVal">Disbursed Capital</span>
-              <span id="staffStatDisbursed" class="val" style="color: var(--primary-700);">ETB 260,000</span>
+
+            <!-- Applications Table -->
+            <div class="staff-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="staffTblRef">Ref ID</th>
+                    <th data-i18n="staffTblApplicant">Applicant</th>
+                    <th data-i18n="staffTblProduct">Facility</th>
+                    <th data-i18n="staffTblAmount">Amount (ETB)</th>
+                    <th data-i18n="staffTblTenor">Tenor</th>
+                    <th data-i18n="staffTblBranch">Location</th>
+                    <th data-i18n="staffTblStatus">Status</th>
+                    <th data-i18n="staffTblActions">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="staffTableBody">
+                  <!-- Dynamically populated by admin.js -->
+                </tbody>
+              </table>
             </div>
           </div>
 
-          <!-- Controls Bar -->
-          <div class="staff-controls-bar">
-            <div class="staff-filter-tabs">
-              <button class="staff-filter-btn active" data-filter="all" data-i18n="staffBtnFilterAll">All Leads</button>
-              <button class="staff-filter-btn" data-filter="pending" data-i18n="staffBtnFilterPending">Under Review</button>
-              <button class="staff-filter-btn" data-filter="approved" data-i18n="staffBtnFilterApproved">Approved</button>
+          <div id="staffInquiriesSection" style="display: none;">
+            <!-- Inquiry Metrics Strip -->
+            <div class="staff-stats-strip">
+              <div class="staff-s-box">
+                <span class="label" data-i18n="inqTotal">Total Inquiries</span>
+                <span id="inqStatTotal" class="val">0</span>
+              </div>
+              <div class="staff-s-box">
+                <span class="label" data-i18n="inqOpen">Open Tickets</span>
+                <span id="inqStatOpen" class="val" style="color: #b45309;">0</span>
+              </div>
+              <div class="staff-s-box">
+                <span class="label" data-i18n="inqInProgress">In Progress</span>
+                <span id="inqStatProgress" class="val" style="color: #3730a3;">0</span>
+              </div>
+              <div class="staff-s-box">
+                <span class="label" data-i18n="inqResolved">Resolved</span>
+                <span id="inqStatResolved" class="val" style="color: #166534;">0</span>
+              </div>
             </div>
 
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <input type="text" id="staffSearchInput" class="staff-search-input" placeholder="Search applicant, Ref ID...">
-              <button id="staffRefreshBtn" type="button" class="btn btn-outline-sm">
-                🔄 Refresh
-              </button>
-              <button id="staffExportBtn" type="button" class="btn btn-outline-sm" data-i18n="staffBtnExport">
-                📊 Export CSV
-              </button>
-            </div>
-          </div>
+            <!-- Inquiry Controls Bar -->
+            <div class="staff-controls-bar">
+              <div class="staff-filter-tabs">
+                <button type="button" class="staff-filter-btn inq-filter-btn active" data-filter="all" data-i18n="inqFilterAll">All Inquiries</button>
+                <button type="button" class="staff-filter-btn inq-filter-btn" data-filter="open" data-i18n="inqFilterOpen">Open / Active</button>
+                <button type="button" class="staff-filter-btn inq-filter-btn" data-filter="resolved" data-i18n="inqFilterResolved">Resolved</button>
+              </div>
 
-          <!-- Applications Table -->
-          <div class="staff-table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th data-i18n="staffTblRef">Ref ID</th>
-                  <th data-i18n="staffTblApplicant">Applicant</th>
-                  <th data-i18n="staffTblProduct">Facility</th>
-                  <th data-i18n="staffTblAmount">Amount (ETB)</th>
-                  <th data-i18n="staffTblTenor">Tenor</th>
-                  <th data-i18n="staffTblBranch">Location</th>
-                  <th data-i18n="staffTblStatus">Status</th>
-                  <th data-i18n="staffTblActions">Action</th>
-                </tr>
-              </thead>
-              <tbody id="staffTableBody">
-                <!-- Dynamically populated by admin.js -->
-              </tbody>
-            </table>
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <input type="text" id="inquirySearchInput" class="staff-search-input" placeholder="Search ticket, sender, message...">
+                <button id="inquiryRefreshBtn" type="button" class="btn btn-outline-sm">
+                  🔄 Refresh
+                </button>
+                <button id="inquiryExportBtn" type="button" class="btn btn-outline-sm" data-i18n="staffBtnExport">
+                  📊 Export CSV
+                </button>
+              </div>
+            </div>
+
+            <!-- Inquiries Table -->
+            <div class="staff-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="inqTblTicket">Ticket ID</th>
+                    <th data-i18n="inqTblSender">Sender</th>
+                    <th data-i18n="inqTblCategory">Category</th>
+                    <th data-i18n="inqTblMessage">Message</th>
+                    <th data-i18n="inqTblSubmitted">Submitted</th>
+                    <th data-i18n="staffTblStatus">Status</th>
+                    <th data-i18n="staffTblActions">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="inquiryTableBody">
+                  <!-- Dynamically populated by admin.js -->
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
@@ -1216,6 +1291,81 @@
         </button>
         <button id="staffSaveReviewBtn" class="btn btn-primary-sm" data-i18n="staffBtnSave">
           💾 Save Review
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inquiry Detail & Resolution Sub-Modal -->
+  <div id="inquiryDetailModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="inquiryDetailModalHeading" style="z-index: 120;">
+    <div class="modal-container" style="max-width: 640px;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <span id="inqDetailTicketId" class="font-mono font-bold text-emerald-800"></span>
+            <span id="inqDetailStatus"></span>
+          </div>
+          <h3 id="inquiryDetailModalHeading" data-i18n="inqReviewModalTitle">Customer Inquiry Review &amp; Dispatch</h3>
+        </div>
+        <button id="closeInquiryDetailModalBtn" class="modal-close-btn" aria-label="Close Inquiry Details">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; font-size: 0.85rem;">
+          <div>
+            <strong class="text-slate-500 block text-xs">Sender Name:</strong>
+            <span id="inqDetailName" class="font-semibold text-slate-900"></span>
+          </div>
+          <div>
+            <strong class="text-slate-500 block text-xs">Phone Number:</strong>
+            <span id="inqDetailPhone" class="font-semibold text-slate-900"></span>
+          </div>
+          <div>
+            <strong class="text-slate-500 block text-xs">Email Address:</strong>
+            <span id="inqDetailEmail" class="text-slate-700"></span>
+          </div>
+          <div>
+            <strong class="text-slate-500 block text-xs">Category:</strong>
+            <span id="inqDetailCategory" class="font-semibold text-emerald-800"></span>
+          </div>
+        </div>
+
+        <div style="background: var(--slate-50); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--slate-200); margin-bottom: 1rem; font-size: 0.85rem;">
+          <strong class="text-slate-500 block text-xs mb-1">Inquiry Message:</strong>
+          <p id="inqDetailMessage" class="text-slate-800" style="white-space: pre-line;"></p>
+        </div>
+
+        <div class="flex justify-between text-xs text-slate-500 mb-4" style="gap: 0.5rem; flex-wrap: wrap;">
+          <span>Handled By: <strong id="inqDetailHandler" class="text-slate-700"></strong></span>
+          <span>Submitted: <strong id="inqDetailDate" class="text-slate-700"></strong></span>
+        </div>
+
+        <div style="background: var(--slate-50); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--slate-200); display: grid; gap: 0.75rem;">
+          <div class="form-group">
+            <label for="inquiryStatusSelect" class="form-label" style="font-size: 0.8rem;">Ticket Status</label>
+            <select id="inquiryStatusSelect" class="form-select" style="padding: 0.55rem 0.75rem;">
+              <option value="Open">Open</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="inquiryNotesInput" class="form-label" style="font-size: 0.8rem;">Staff Response / Resolution Notes</label>
+            <textarea id="inquiryNotesInput" class="form-textarea" style="min-height: 70px; padding: 0.55rem 0.75rem;" placeholder="Record callback summary, guidance sent, or escalation notes..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="flex-wrap: wrap; gap: 0.5rem;">
+        <button id="inquiryActionProgressBtn" type="button" class="btn btn-outline-sm" data-i18n="inqBtnProgress">
+          ⏳ Mark In Progress
+        </button>
+        <button id="inquiryActionResolveBtn" type="button" class="btn btn-outline-sm" data-i18n="inqBtnResolve">
+          ✓ Mark Resolved
+        </button>
+        <button id="inquirySaveBtn" type="button" class="btn btn-primary-sm" data-i18n="inqBtnSave">
+          💾 Save Update
         </button>
       </div>
     </div>

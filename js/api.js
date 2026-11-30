@@ -75,12 +75,16 @@ export async function createStaffUser(payload) {
   });
 }
 
-export async function fetchLoanApplications(filters = {}) {
+function buildFilterQuery(filters = {}) {
   const params = new URLSearchParams();
   if (filters.status && filters.status !== 'all') params.set('status', filters.status);
   if (filters.search) params.set('search', filters.search);
   const query = params.toString();
-  const res = await apiRequest(`/api/v1/loan-applications${query ? `?${query}` : ''}`);
+  return query ? `?${query}` : '';
+}
+
+export async function fetchLoanApplications(filters = {}) {
+  const res = await apiRequest(`/api/v1/loan-applications${buildFilterQuery(filters)}`);
   return res.data || [];
 }
 
@@ -98,6 +102,18 @@ export async function createLoanApplication(application) {
 
 export async function patchLoanApplicationStatus(refId, status, notes = '') {
   return apiRequest(`/api/v1/loan-applications/${encodeURIComponent(refId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, notes }),
+  });
+}
+
+export async function fetchInquiries(filters = {}) {
+  const res = await apiRequest(`/api/v1/inquiries${buildFilterQuery(filters)}`);
+  return res.data || [];
+}
+
+export async function patchInquiryStatus(ticketId, status, notes = '') {
+  return apiRequest(`/api/v1/inquiries/${encodeURIComponent(ticketId)}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status, notes }),
   });

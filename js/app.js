@@ -1012,6 +1012,22 @@ class AppManager {
           companyWebsite,
           formStartedAt: this.contactFormReadyAt,
         });
+        if (window.staffPortalManager) {
+          window.staffPortalManager.addInquiry(
+            res.data || {
+              ticketId: res.ticketId,
+              fullName: name,
+              phone,
+              email,
+              category,
+              message,
+              status: "Open",
+              staffNotes: "",
+              handledBy: "",
+              submissionDate: new Date().toISOString().replace("T", " ").slice(0, 16),
+            }
+          );
+        }
         this.showToast(`Inquiry ${res.ticketId} saved! Routed to ${category} dispatch queue.`);
         form.reset();
         this.contactFormReadyAt = Date.now();
@@ -1022,6 +1038,20 @@ class AppManager {
           window.location.protocol === "file:";
 
         if (isPreviewEnvironment) {
+          if (window.staffPortalManager) {
+            window.staffPortalManager.addInquiry({
+              ticketId: `TKT-${Math.floor(100000 + Math.random() * 900000)}`,
+              fullName: name,
+              phone,
+              email,
+              category,
+              message,
+              status: "Open",
+              staffNotes: "",
+              handledBy: "Pending Queue",
+              submissionDate: new Date().toISOString().replace("T", " ").slice(0, 16),
+            });
+          }
           this.showToast(`Inquiry from ${name} received in offline preview mode.`);
           form.reset();
           this.contactFormReadyAt = Date.now();
@@ -1261,11 +1291,13 @@ class AppManager {
 
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
-      const detailModal = document.getElementById('leadDetailModal');
-      if (detailModal?.classList.contains('active')) {
-        detailModal.classList.remove('active');
-        syncBodyModalState();
-        return;
+      for (const subModalId of ['leadDetailModal', 'inquiryDetailModal']) {
+        const subModal = document.getElementById(subModalId);
+        if (subModal?.classList.contains('active')) {
+          subModal.classList.remove('active');
+          syncBodyModalState();
+          return;
+        }
       }
       document.querySelectorAll('.modal-overlay.active, .mobile-drawer.active').forEach(el => {
         el.classList.remove('active');

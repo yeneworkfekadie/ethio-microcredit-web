@@ -616,5 +616,32 @@ The expanded headquarters features an integrated client advisory desk, instant d
       submissionDate: "2025-03-03 16:05",
       assignedOfficer: "Selamawit Bekele"
     }
+  ],
+
+  sampleInquiries: [
+    {
+      ticketId: "TKT-482910",
+      fullName: "Dawit Tilahun Bekele",
+      phone: "+251 91 204 5518",
+      email: "dawit.tilahun@ethionet.et",
+      category: "New Loan Consultation",
+      message: "Inquiring about collateral requirements and disbursement timeline for an ETB 650,000 SME working capital facility in Bole Bulbula.",
+      status: "Open",
+      staffNotes: "",
+      handledBy: "",
+      submissionDate: "2026-02-20 10:15"
+    },
+    {
+      ticketId: "TKT-482874",
+      fullName: "Marta Solomon Desta",
+      phone: "+251 92 618 3340",
+      email: "marta.solomon@gmail.com",
+      category: "Investor Relations",
+      message: "Requesting institutional share prospectus and FY 2024/25 audited financial statement briefing schedule.",
+      status: "Resolved",
+      staffNotes: "Sent investor relations briefing pack and FY 2024/25 summary via email.",
+      handledBy: "Abigya Mesfin",
+      submissionDate: "2026-02-17 14:40"
+    }
   ]
 };

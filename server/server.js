@@ -43,6 +43,8 @@ const ALLOWED_STATUSES = [
   'Rejected',
 ];
 
+const ALLOWED_INQUIRY_STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'];
+
 const DUMMY_PASSWORD_HASH =
   'scrypt$00000000000000000000000000000000$' + '0'.repeat(128);
 
@@ -124,6 +126,23 @@ function mapApplicationRow(row) {
     submissionDate: formatSubmissionDate(row.submission_date),
     submittedAt: row.submission_date,
     updatedAt: row.updated_at,
+  };
+}
+
+function mapInquiryRow(row) {
+  return {
+    ticketId: row.ticket_id,
+    fullName: row.full_name,
+    phone: row.phone || '',
+    email: row.email || '',
+    category: row.category || 'General Customer Inquiry',
+    message: row.message || '',
+    status: row.status || 'Open',
+    staffNotes: row.staff_notes || '',
+    handledBy: row.handled_by || '',
+    submissionDate: formatSubmissionDate(row.created_at),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at || row.created_at,
   };
 }
 
@@ -840,6 +859,125 @@ app.patch(
   }
 );
 
+// =========================================================================
+// CUSTOMER & INVESTOR INQUIRIES (Public Intake + Staff Inbox Management)
+// =========================================================================
+
+// GET Inquiries (Protected: authenticated staff only)
+app.get('/api/v1/inquiries', requireStaffAuth, async (req, res) => {
+  const startedAt = performance.now();
+  let outcome = 'success';
+
+  try {
+    const db = req.db;
+    const { status, search } = req.query;
+    const conditions = [];
+    const params = [];
+
+    if (status && status !== 'all') {
+      if (status === 'open') {
+        conditions.push(`status IN ('Open', 'In Progress')`);
+      } else if (status === 'resolved') {
+        conditions.push(`status IN ('Resolved', 'Closed')`);
+      } else {
+        params.push(status);
+        conditions.push(`LOWER(status) = LOWER($${params.length})`);
+      }
+    }
+
+    if (search) {
+      params.push(`%${search}%`);
+      const idx = params.length;
+      conditions.push(
+        `(ticket_id ILIKE $${idx} OR full_name ILIKE $${idx} OR email ILIKE $${idx} OR phone ILIKE $${idx} OR category ILIKE $${idx} OR message ILIKE $${idx})`
+      );
+    }
+
+    const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const result = await db.query(
+      `SELECT *
+       FROM contact_inquiries
+       ${whereClause}
+       ORDER BY created_at DESC`,
+      params
+    );
+
+    const data = result.rows.map(mapInquiryRow);
+    return res.json({
+      success: true,
+      count: data.length,
+      data,
+    });
+  } catch (err) {
+    outcome = 'error';
+    console.error('Failed to list inquiries:', err);
+    return res.status(500).json({ success: false, error: 'Failed to retrieve customer inquiries.' });
+  } finally {
+    metric('db.query.duration_ms', performance.now() - startedAt, {
+      operation: 'list_inquiries',
+      outcome,
+    });
+  }
+});
+
+// PATCH Update Inquiry Status & Staff Notes (Protected: Credit Officers, Managers, Admins)
+app.patch(
+  '/api/v1/inquiries/:ticketId/status',
+  requireStaffAuth,
+  requireStaffRole(...REVIEWER_ROLES),
+  async (req, res) => {
+    const startedAt = performance.now();
+    let outcome = 'success';
+    const requestedStatus = String(req.body?.status || '').trim();
+
+    if (!ALLOWED_INQUIRY_STATUSES.includes(requestedStatus)) {
+      return res.status(400).json({
+        success: false,
+        error: `Invalid inquiry status. Allowed values: ${ALLOWED_INQUIRY_STATUSES.join(', ')}`,
+      });
+    }
+
+    try {
+      const db = req.db;
+      const { ticketId } = req.params;
+      const notes = req.body?.notes !== undefined ? String(req.body.notes).trim() : null;
+
+      const updated = await db.query(
+        `UPDATE contact_inquiries
+         SET status = $1,
+             staff_notes = COALESCE($2, staff_notes),
+             handled_by_id = $3,
+             handled_by = $4,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE UPPER(ticket_id) = UPPER($5)
+         RETURNING *`,
+        [requestedStatus, notes, req.staffUser.id, req.staffUser.fullName, ticketId]
+      );
+
+      if (updated.rowCount === 0) {
+        outcome = 'not_found';
+        return res.status(404).json({ success: false, error: 'Inquiry ticket not found.' });
+      }
+
+      return res.json({
+        success: true,
+        message: `Inquiry ${updated.rows[0].ticket_id} updated to ${requestedStatus}.`,
+        data: mapInquiryRow(updated.rows[0]),
+      });
+    } catch (err) {
+      outcome = 'error';
+      console.error('Failed to update inquiry status:', err);
+      return res.status(500).json({ success: false, error: 'Failed to update inquiry status.' });
+    } finally {
+      metric('inquiries.status_updated', 1, { outcome, status: requestedStatus });
+      metric('db.query.duration_ms', performance.now() - startedAt, {
+        operation: 'update_inquiry_status',
+        outcome,
+      });
+    }
+  }
+);
+
 // POST Contact Inquiries (Public)
 app.post('/api/v1/inquiries', guardInquiries, limitInquiries, async (req, res) => {
   const startedAt = performance.now();
@@ -876,7 +1014,7 @@ app.post('/api/v1/inquiries', guardInquiries, limitInquiries, async (req, res) =
       success: true,
       message: 'Inquiry received and logged. A representative will contact you within 24 business hours.',
       ticketId,
-      data: result.rows[0],
+      data: mapInquiryRow(result.rows[0]),
     });
   } catch (err) {
     outcome = 'error';

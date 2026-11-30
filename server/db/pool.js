@@ -193,6 +193,33 @@ const INITIAL_SAMPLE_APPLICATIONS = [
   },
 ];
 
+const INITIAL_SAMPLE_INQUIRIES = [
+  {
+    ticketId: 'TKT-482910',
+    fullName: 'Dawit Tilahun Bekele',
+    phone: '+251 91 204 5518',
+    email: 'dawit.tilahun@ethionet.et',
+    category: 'New Loan Consultation',
+    message: 'Inquiring about collateral requirements and disbursement timeline for an ETB 650,000 SME working capital facility in Bole Bulbula.',
+    status: 'Open',
+    staffNotes: '',
+    handledBy: '',
+    createdAt: '2026-02-20T10:15:00Z',
+  },
+  {
+    ticketId: 'TKT-482874',
+    fullName: 'Marta Solomon Desta',
+    phone: '+251 92 618 3340',
+    email: 'marta.solomon@gmail.com',
+    category: 'Investor Relations',
+    message: 'Requesting institutional share prospectus and FY 2024/25 audited financial statement briefing schedule.',
+    status: 'Resolved',
+    staffNotes: 'Sent investor relations briefing pack and FY 2024/25 summary via email.',
+    handledBy: 'Abigya Mesfin',
+    createdAt: '2026-02-17T14:40:00Z',
+  },
+];
+
 async function bootstrapDatabase(db) {
   await db.query(`
     DO $$ BEGIN
@@ -291,8 +318,20 @@ async function bootstrapDatabase(db) {
       category VARCHAR(120) NOT NULL,
       message TEXT NOT NULL,
       status VARCHAR(50) DEFAULT 'Open',
-      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      staff_notes TEXT,
+      handled_by_id INT REFERENCES staff_users(id),
+      handled_by VARCHAR(150),
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
+
+    ALTER TABLE contact_inquiries ADD COLUMN IF NOT EXISTS staff_notes TEXT;
+    ALTER TABLE contact_inquiries ADD COLUMN IF NOT EXISTS handled_by_id INT REFERENCES staff_users(id);
+    ALTER TABLE contact_inquiries ADD COLUMN IF NOT EXISTS handled_by VARCHAR(150);
+    ALTER TABLE contact_inquiries ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+
+    CREATE INDEX IF NOT EXISTS idx_contact_inquiries_status
+      ON contact_inquiries(status, created_at DESC);
 
     CREATE TABLE IF NOT EXISTS app_metadata (
       key VARCHAR(100) PRIMARY KEY,
@@ -364,6 +403,28 @@ async function bootstrapDatabase(db) {
           app.status,
           app.assignedOfficer,
           app.submissionDate,
+        ]
+      );
+    }
+
+    for (const inq of INITIAL_SAMPLE_INQUIRIES) {
+      await db.query(
+        `INSERT INTO contact_inquiries (
+          ticket_id, full_name, phone, email, category, message,
+          status, staff_notes, handled_by, created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)
+        ON CONFLICT (ticket_id) DO NOTHING`,
+        [
+          inq.ticketId,
+          inq.fullName,
+          inq.phone,
+          inq.email,
+          inq.category,
+          inq.message,
+          inq.status,
+          inq.staffNotes || null,
+          inq.handledBy || null,
+          inq.createdAt,
         ]
       );
     }

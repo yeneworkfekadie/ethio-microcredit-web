@@ -111,8 +111,15 @@ CREATE TABLE IF NOT EXISTS contact_inquiries (
     category VARCHAR(120) NOT NULL,
     message TEXT NOT NULL,
     status VARCHAR(50) DEFAULT 'Open',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    staff_notes TEXT,
+    handled_by_id INT REFERENCES staff_users(id),
+    handled_by VARCHAR(150),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_contact_inquiries_status
+    ON contact_inquiries(status, created_at DESC);
 
 -- 8. Bootstrap Metadata (tracks one-time initial sample seeding)
 CREATE TABLE IF NOT EXISTS app_metadata (

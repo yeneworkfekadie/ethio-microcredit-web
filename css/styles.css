@@ -2158,6 +2158,70 @@ ul {
   border: 1px solid #fecaca;
 }
 
+.status-closed {
+  background: var(--slate-100);
+  color: var(--slate-700);
+  border: 1px solid var(--slate-300);
+}
+
+.staff-workspace-tabs {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--slate-200);
+  padding-bottom: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.staff-workspace-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--slate-100);
+  border: 1px solid var(--slate-300);
+  color: var(--slate-700);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.staff-workspace-tab.active {
+  background: var(--primary-700);
+  color: #ffffff;
+  border-color: var(--primary-700);
+}
+
+.staff-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 0.45rem;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.12);
+  color: inherit;
+}
+
+.staff-workspace-tab.active .staff-tab-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.inq-msg-preview {
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--slate-600);
+  font-size: 0.82rem;
+}
+
 /* Staff Portal Auth & Session Bar */
 .staff-auth-card {
   max-width: 480px;

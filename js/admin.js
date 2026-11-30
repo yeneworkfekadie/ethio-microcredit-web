@@ -3,11 +3,13 @@ import { DIGAF_DATA } from "./data.js";
 import { currentLanguage } from "./i18n.js";
 import {
   createStaffUser,
+  fetchInquiries,
   fetchLoanApplications,
   fetchStaffSession,
   fetchStaffUsers,
   loginStaff,
   logoutStaff,
+  patchInquiryStatus,
   patchLoanApplicationStatus,
   setupInitialAdmin,
 } from "./api.js";
@@ -30,12 +32,25 @@ export function getStatusBadgeHTML(status) {
   return `<span class="status-pill ${cls}">${escapeHtml(status)}</span>`;
 }
 
+export function getInquiryStatusBadgeHTML(status) {
+  let cls = "status-pending";
+  if (status === "In Progress") cls = "status-disbursed";
+  if (status === "Resolved") cls = "status-approved";
+  if (status === "Closed") cls = "status-closed";
+  return `<span class="status-pill ${cls}">${escapeHtml(status)}</span>`;
+}
+
 export class StaffPortalManager {
   constructor() {
     this.applications = [];
+    this.inquiries = [];
+    this.activeWorkspace = "applications";
     this.activeFilter = "all";
     this.searchQuery = "";
+    this.activeInquiryFilter = "all";
+    this.inquirySearchQuery = "";
     this.selectedApp = null;
+    this.selectedInquiry = null;
     this.isLiveDb = false;
     this.previewMode = false;
     this.currentUser = null;
@@ -51,6 +66,9 @@ export class StaffPortalManager {
     document.addEventListener("languageChanged", () => {
       this.renderTable();
       this.renderStats();
+      this.renderInquiryStats();
+      this.renderInquiriesTable();
+      this.updateWorkspaceBadges();
     });
   }
 
@@ -100,6 +118,9 @@ export class StaffPortalManager {
       if (createUserCard) createUserCard.style.display = "none";
       this.renderStats();
       this.renderTable();
+      this.renderInquiryStats();
+      this.renderInquiriesTable();
+      this.updateWorkspaceBadges();
       return;
     }
 
@@ -170,6 +191,8 @@ export class StaffPortalManager {
         await this.loadApplications({ silent: true });
       } else {
         this.applications = [];
+        this.inquiries = [];
+        this.updateWorkspaceBadges();
         this.setDbBadge(
           "locked",
           this.needsSetup ? "Setup Required" : "Locked · Sign In Required"
@@ -187,6 +210,7 @@ export class StaffPortalManager {
         this.previewMode = true;
         this.currentUser = null;
         this.applications = [...DIGAF_DATA.sampleApplications];
+        this.inquiries = [...(DIGAF_DATA.sampleInquiries || [])];
         this.setDbBadge("fallback", "Preview Mode");
         this.renderPortalView();
         if (!silent) {
@@ -197,6 +221,8 @@ export class StaffPortalManager {
         this.previewMode = false;
         this.currentUser = null;
         this.applications = [];
+        this.inquiries = [];
+        this.updateWorkspaceBadges();
         this.connectionError = "Unable to reach the server. Please check your internet connection and reopen or refresh the portal.";
         this.setDbBadge("locked", "Connection Unavailable");
         this.renderPortalView();
@@ -216,6 +242,9 @@ export class StaffPortalManager {
     if (this.previewMode) {
       this.renderStats();
       this.renderTable();
+      this.renderInquiryStats();
+      this.renderInquiriesTable();
+      this.updateWorkspaceBadges();
       return;
     }
 
@@ -226,19 +255,32 @@ export class StaffPortalManager {
 
     this.setDbBadge("loading", "Syncing...");
     try {
-      const records = await fetchLoanApplications();
+      const [records, inquiryRecords] = await Promise.all([
+        fetchLoanApplications(),
+        fetchInquiries(),
+      ]);
       this.applications = records;
+      this.inquiries = inquiryRecords;
       this.isLiveDb = true;
       this.setDbBadge("live", "Live · Authenticated");
       this.renderStats();
       this.renderTable();
+      this.renderInquiryStats();
+      this.renderInquiriesTable();
+      this.updateWorkspaceBadges();
       if (!silent) {
-        this.showToast(`Synced ${records.length} application record(s).`);
+        const countMsg =
+          this.activeWorkspace === "inquiries"
+            ? `Synced ${inquiryRecords.length} customer inquiry record(s).`
+            : `Synced ${records.length} application record(s).`;
+        this.showToast(countMsg);
       }
     } catch (err) {
       if (err?.status === 401) {
         this.currentUser = null;
         this.applications = [];
+        this.inquiries = [];
+        this.updateWorkspaceBadges();
         this.setDbBadge("locked", "Session Expired · Sign In");
         this.renderPortalView();
         if (!silent) {
@@ -251,11 +293,12 @@ export class StaffPortalManager {
         this.isLiveDb = false;
         this.previewMode = true;
         this.applications = [...DIGAF_DATA.sampleApplications];
+        this.inquiries = [...(DIGAF_DATA.sampleInquiries || [])];
         this.setDbBadge("fallback", "Preview Mode");
         this.renderPortalView();
       } else if (!silent) {
         this.setDbBadge("locked", "Sync Error");
-        this.showToast(err?.message || "Unable to sync applications. Please try again.");
+        this.showToast(err?.message || "Unable to sync portal records. Please try again.");
       }
     }
   }
@@ -276,14 +319,24 @@ export class StaffPortalManager {
   bindEvents() {
     const portalBtn = document.getElementById("staffPortalNavBtn");
     const closeBtn = document.getElementById("closeStaffModalBtn");
-    const filterBtns = document.querySelectorAll(".staff-filter-btn");
+    const filterBtns = document.querySelectorAll("#staffAppsSection .staff-filter-btn");
+    const inqFilterBtns = document.querySelectorAll("#staffInquiriesSection .inq-filter-btn");
+    const tabAppsBtn = document.getElementById("staffTabAppsBtn");
+    const tabInquiriesBtn = document.getElementById("staffTabInquiriesBtn");
     const searchInput = document.getElementById("staffSearchInput");
     const refreshBtn = document.getElementById("staffRefreshBtn");
     const exportBtn = document.getElementById("staffExportBtn");
+    const inqSearchInput = document.getElementById("inquirySearchInput");
+    const inqRefreshBtn = document.getElementById("inquiryRefreshBtn");
+    const inqExportBtn = document.getElementById("inquiryExportBtn");
     const closeDetailBtn = document.getElementById("closeLeadDetailModalBtn");
     const approveBtn = document.getElementById("staffActionApproveBtn");
     const rejectBtn = document.getElementById("staffActionRejectBtn");
     const saveReviewBtn = document.getElementById("staffSaveReviewBtn");
+    const closeInqDetailBtn = document.getElementById("closeInquiryDetailModalBtn");
+    const inqProgressBtn = document.getElementById("inquiryActionProgressBtn");
+    const inqResolveBtn = document.getElementById("inquiryActionResolveBtn");
+    const inqSaveBtn = document.getElementById("inquirySaveBtn");
     const loginForm = document.getElementById("staffLoginForm");
     const setupForm = document.getElementById("staffSetupForm");
     const logoutBtn = document.getElementById("staffLogoutBtn");
@@ -380,7 +433,9 @@ export class StaffPortalManager {
         }
         this.currentUser = null;
         this.applications = [];
+        this.inquiries = [];
         this.closeDetailModal();
+        this.closeInquiryDetailModal();
         await this.checkSession({ silent: true });
         this.showToast("Signed out of Staff Portal.");
       });
@@ -428,12 +483,29 @@ export class StaffPortalManager {
       });
     }
 
+    if (tabAppsBtn) {
+      tabAppsBtn.addEventListener("click", () => this.setWorkspaceTab("applications"));
+    }
+
+    if (tabInquiriesBtn) {
+      tabInquiriesBtn.addEventListener("click", () => this.setWorkspaceTab("inquiries"));
+    }
+
     filterBtns.forEach(btn => {
       btn.addEventListener("click", () => {
         filterBtns.forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         this.activeFilter = btn.getAttribute("data-filter");
         this.renderTable();
+      });
+    });
+
+    inqFilterBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        inqFilterBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        this.activeInquiryFilter = btn.getAttribute("data-filter");
+        this.renderInquiriesTable();
       });
     });
 
@@ -444,12 +516,68 @@ export class StaffPortalManager {
       });
     }
 
+    if (inqSearchInput) {
+      inqSearchInput.addEventListener("input", (e) => {
+        this.inquirySearchQuery = e.target.value.toLowerCase();
+        this.renderInquiriesTable();
+      });
+    }
+
     if (refreshBtn) {
       refreshBtn.addEventListener("click", () => this.loadApplications({ silent: false }));
     }
 
+    if (inqRefreshBtn) {
+      inqRefreshBtn.addEventListener("click", () => this.loadApplications({ silent: false }));
+    }
+
     if (exportBtn) {
       exportBtn.addEventListener("click", () => this.exportCSV());
+    }
+
+    if (inqExportBtn) {
+      inqExportBtn.addEventListener("click", () => this.exportInquiriesCSV());
+    }
+
+    if (closeInqDetailBtn) {
+      closeInqDetailBtn.addEventListener("click", () => this.closeInquiryDetailModal());
+    }
+
+    if (inqProgressBtn) {
+      inqProgressBtn.addEventListener("click", async () => {
+        if (!this.selectedInquiry) return;
+        const notes = document.getElementById("inquiryNotesInput")?.value.trim() || "";
+        await this.handleInquiryStatusAction(
+          "In Progress",
+          `Inquiry ${this.selectedInquiry.ticketId} marked In Progress.`,
+          notes
+        );
+      });
+    }
+
+    if (inqResolveBtn) {
+      inqResolveBtn.addEventListener("click", async () => {
+        if (!this.selectedInquiry) return;
+        const notes = document.getElementById("inquiryNotesInput")?.value.trim() || "";
+        await this.handleInquiryStatusAction(
+          "Resolved",
+          `Inquiry ${this.selectedInquiry.ticketId} marked Resolved.`,
+          notes
+        );
+      });
+    }
+
+    if (inqSaveBtn) {
+      inqSaveBtn.addEventListener("click", async () => {
+        if (!this.selectedInquiry) return;
+        const selectedStatus = document.getElementById("inquiryStatusSelect")?.value || this.selectedInquiry.status;
+        const notes = document.getElementById("inquiryNotesInput")?.value.trim() || "";
+        await this.handleInquiryStatusAction(
+          selectedStatus,
+          `Inquiry ${this.selectedInquiry.ticketId} updated to "${selectedStatus}".`,
+          notes
+        );
+      });
     }
 
     if (approveBtn) {
@@ -549,6 +677,126 @@ export class StaffPortalManager {
     }
     this.renderStats();
     this.renderTable();
+    this.updateWorkspaceBadges();
+  }
+
+  setWorkspaceTab(tab = "applications") {
+    this.activeWorkspace = tab === "inquiries" ? "inquiries" : "applications";
+    const appsBtn = document.getElementById("staffTabAppsBtn");
+    const inqBtn = document.getElementById("staffTabInquiriesBtn");
+    const appsSection = document.getElementById("staffAppsSection");
+    const inqSection = document.getElementById("staffInquiriesSection");
+
+    const showInquiries = this.activeWorkspace === "inquiries";
+    if (appsBtn) {
+      appsBtn.classList.toggle("active", !showInquiries);
+      appsBtn.setAttribute("aria-selected", String(!showInquiries));
+    }
+    if (inqBtn) {
+      inqBtn.classList.toggle("active", showInquiries);
+      inqBtn.setAttribute("aria-selected", String(showInquiries));
+    }
+    if (appsSection) appsSection.style.display = showInquiries ? "none" : "block";
+    if (inqSection) inqSection.style.display = showInquiries ? "block" : "none";
+
+    if (showInquiries) {
+      this.renderInquiryStats();
+      this.renderInquiriesTable();
+    } else {
+      this.renderStats();
+      this.renderTable();
+    }
+  }
+
+  updateWorkspaceBadges() {
+    const appsBadge = document.getElementById("staffTabAppsBadge");
+    const inqBadge = document.getElementById("staffTabInquiriesBadge");
+    if (appsBadge) {
+      appsBadge.textContent = String(this.applications.length);
+    }
+    if (inqBadge) {
+      const openCount = this.inquiries.filter(
+        i => i.status === "Open" || i.status === "In Progress"
+      ).length;
+      inqBadge.textContent = String(openCount);
+    }
+  }
+
+  addInquiry(inquiryData) {
+    if (!inquiryData || (!this.currentUser && !this.previewMode)) return;
+    const existingIndex = this.inquiries.findIndex(i => i.ticketId === inquiryData.ticketId);
+    if (existingIndex >= 0) {
+      this.inquiries[existingIndex] = inquiryData;
+    } else {
+      this.inquiries.unshift(inquiryData);
+    }
+    this.renderInquiryStats();
+    this.renderInquiriesTable();
+    this.updateWorkspaceBadges();
+  }
+
+  async handleInquiryStatusAction(newStatus, successMessage, notes = "") {
+    const progressBtn = document.getElementById("inquiryActionProgressBtn");
+    const resolveBtn = document.getElementById("inquiryActionResolveBtn");
+    const saveBtn = document.getElementById("inquirySaveBtn");
+    if (progressBtn) progressBtn.disabled = true;
+    if (resolveBtn) resolveBtn.disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
+
+    try {
+      const result = await this.updateInquiryStatus(this.selectedInquiry.ticketId, newStatus, notes);
+      this.closeInquiryDetailModal();
+      this.showToast(
+        result.persisted
+          ? successMessage
+          : `${successMessage} (Saved for this session only)`
+      );
+    } catch (err) {
+      if (err?.status === 401) {
+        this.closeInquiryDetailModal();
+        this.currentUser = null;
+        this.applications = [];
+        this.inquiries = [];
+        this.renderPortalView();
+      }
+      this.showToast(err.message || "Failed to update inquiry status.");
+    } finally {
+      if (progressBtn) progressBtn.disabled = false;
+      if (resolveBtn) resolveBtn.disabled = false;
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+
+  async updateInquiryStatus(ticketId, newStatus, notes = "") {
+    if (this.previewMode) {
+      const inq = this.inquiries.find(i => i.ticketId === ticketId);
+      if (inq) {
+        inq.status = newStatus;
+        inq.staffNotes = notes;
+        inq.handledBy = "Preview Operator";
+        this.renderInquiryStats();
+        this.renderInquiriesTable();
+        this.updateWorkspaceBadges();
+      }
+      return { persisted: false };
+    }
+
+    const response = await patchInquiryStatus(ticketId, newStatus, notes);
+    const updatedInq = response?.data;
+    const idx = this.inquiries.findIndex(i => i.ticketId === ticketId);
+    if (updatedInq) {
+      if (idx >= 0) this.inquiries[idx] = updatedInq;
+      else this.inquiries.unshift(updatedInq);
+    } else if (idx >= 0) {
+      this.inquiries[idx].status = newStatus;
+      this.inquiries[idx].staffNotes = notes;
+    }
+    this.isLiveDb = true;
+    this.setDbBadge("live", "Live · Authenticated");
+    this.renderInquiryStats();
+    this.renderInquiriesTable();
+    this.updateWorkspaceBadges();
+    return { persisted: true };
   }
 
   async updateAppStatus(refId, newStatus, notes = "") {
@@ -707,38 +955,196 @@ export class StaffPortalManager {
     if (modal) modal.classList.remove("active");
   }
 
+  renderInquiryStats() {
+    const total = this.inquiries.length;
+    const open = this.inquiries.filter(i => i.status === "Open").length;
+    const progress = this.inquiries.filter(i => i.status === "In Progress").length;
+    const resolved = this.inquiries.filter(
+      i => i.status === "Resolved" || i.status === "Closed"
+    ).length;
+
+    const totalEl = document.getElementById("inqStatTotal");
+    const openEl = document.getElementById("inqStatOpen");
+    const progressEl = document.getElementById("inqStatProgress");
+    const resolvedEl = document.getElementById("inqStatResolved");
+
+    if (totalEl) totalEl.textContent = total;
+    if (openEl) openEl.textContent = open;
+    if (progressEl) progressEl.textContent = progress;
+    if (resolvedEl) resolvedEl.textContent = resolved;
+  }
+
+  renderInquiriesTable() {
+    const tbody = document.getElementById("inquiryTableBody");
+    if (!tbody) return;
+
+    let filtered = this.inquiries;
+
+    if (this.activeInquiryFilter === "open") {
+      filtered = filtered.filter(i => i.status === "Open" || i.status === "In Progress");
+    } else if (this.activeInquiryFilter === "resolved") {
+      filtered = filtered.filter(i => i.status === "Resolved" || i.status === "Closed");
+    }
+
+    if (this.inquirySearchQuery) {
+      filtered = filtered.filter(i =>
+        (i.ticketId || "").toLowerCase().includes(this.inquirySearchQuery) ||
+        (i.fullName || "").toLowerCase().includes(this.inquirySearchQuery) ||
+        (i.email || "").toLowerCase().includes(this.inquirySearchQuery) ||
+        (i.phone || "").toLowerCase().includes(this.inquirySearchQuery) ||
+        (i.category || "").toLowerCase().includes(this.inquirySearchQuery) ||
+        (i.message || "").toLowerCase().includes(this.inquirySearchQuery)
+      );
+    }
+
+    tbody.innerHTML = "";
+
+    if (filtered.length === 0) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td colspan="7" class="text-center py-6 text-slate-500">No customer inquiries match the current filter or search criteria.</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    filtered.forEach(inq => {
+      const tr = document.createElement("tr");
+      const statusBadge = getInquiryStatusBadgeHTML(inq.status);
+      const contactLine = [inq.phone, inq.email].filter(Boolean).join(" · ");
+
+      tr.innerHTML = `
+        <td class="font-mono font-bold text-emerald-800">${escapeHtml(inq.ticketId)}</td>
+        <td>
+          <div class="font-medium text-slate-900">${escapeHtml(inq.fullName)}</div>
+          <div class="text-xs text-slate-500">${escapeHtml(contactLine || "No contact info")}</div>
+        </td>
+        <td><span class="facility-badge">${escapeHtml(inq.category)}</span></td>
+        <td><div class="inq-msg-preview" title="${escapeHtml(inq.message)}">${escapeHtml(inq.message)}</div></td>
+        <td class="text-xs text-slate-600">${escapeHtml(inq.submissionDate || "-")}</td>
+        <td>${statusBadge}</td>
+        <td>
+          <button type="button" class="action-btn-sm inq-view-btn" data-ticket="${escapeHtml(inq.ticketId)}">
+            Review
+          </button>
+        </td>
+      `;
+
+      tr.querySelector(".inq-view-btn").addEventListener("click", () => {
+        this.openInquiryDetailModal(inq);
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  openInquiryDetailModal(inquiry) {
+    this.selectedInquiry = inquiry;
+    const modal = document.getElementById("inquiryDetailModal");
+    if (!modal) return;
+
+    document.getElementById("inqDetailTicketId").textContent = inquiry.ticketId;
+    document.getElementById("inqDetailName").textContent = inquiry.fullName;
+    document.getElementById("inqDetailPhone").textContent = inquiry.phone || "N/A";
+    document.getElementById("inqDetailEmail").textContent = inquiry.email || "N/A";
+    document.getElementById("inqDetailCategory").textContent = inquiry.category || "General Customer Inquiry";
+    document.getElementById("inqDetailMessage").textContent = inquiry.message || "";
+    document.getElementById("inqDetailHandler").textContent = inquiry.handledBy || "Pending Dispatch";
+    document.getElementById("inqDetailDate").textContent = inquiry.submissionDate || "Just now";
+
+    const statusEl = document.getElementById("inqDetailStatus");
+    if (statusEl) statusEl.innerHTML = getInquiryStatusBadgeHTML(inquiry.status);
+
+    const statusSelect = document.getElementById("inquiryStatusSelect");
+    if (statusSelect) statusSelect.value = inquiry.status || "Open";
+
+    const notesInput = document.getElementById("inquiryNotesInput");
+    if (notesInput) notesInput.value = inquiry.staffNotes || "";
+
+    const isReadOnly = this.currentUser?.role === "Auditor";
+    if (statusSelect) statusSelect.disabled = isReadOnly;
+    if (notesInput) notesInput.disabled = isReadOnly;
+
+    ["inquiryActionProgressBtn", "inquiryActionResolveBtn", "inquirySaveBtn"].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) btn.style.display = isReadOnly ? "none" : "inline-flex";
+    });
+
+    modal.classList.add("active");
+  }
+
+  closeInquiryDetailModal() {
+    const modal = document.getElementById("inquiryDetailModal");
+    if (modal) modal.classList.remove("active");
+  }
+
+  downloadCsvFile({ headers, rows, filenamePrefix, successMessage }) {
+    const escapeCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const csvLines = [
+      headers.map(escapeCell).join(","),
+      ...rows.map(row => row.map(escapeCell).join(",")),
+    ];
+    const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    this.showToast(successMessage);
+  }
+
   exportCSV() {
     if (!this.currentUser && !this.previewMode) {
       this.showToast("Please sign in to export applications.");
       return;
     }
 
-    const headers = ["Ref ID", "Applicant Name", "Phone", "Email", "Location", "Product", "Amount (ETB)", "Tenor (Months)", "Monthly Income (ETB)", "Purpose", "Collateral", "Status", "Date"];
-    const rows = this.applications.map(a => [
-      a.refId,
-      `"${a.applicantName}"`,
-      `"${a.phone}"`,
-      `"${a.email || ''}"`,
-      `"${(a.subcity || '') + ' ' + (a.city || '')}"`,
-      `"${a.productNameEn}"`,
-      a.loanAmount,
-      a.termMonths,
-      a.monthlyIncome || 0,
-      `"${(a.purpose || '').replace(/"/g, '""')}"`,
-      `"${(a.collateralType || '').replace(/"/g, '""')}"`,
-      a.status,
-      a.submissionDate || ''
-    ]);
+    this.downloadCsvFile({
+      headers: ["Ref ID", "Applicant Name", "Phone", "Email", "Location", "Product", "Amount (ETB)", "Tenor (Months)", "Monthly Income (ETB)", "Purpose", "Collateral", "Status", "Date"],
+      rows: this.applications.map(a => [
+        a.refId,
+        a.applicantName,
+        a.phone,
+        a.email || "",
+        `${a.subcity || ""} ${a.city || ""}`.trim(),
+        a.productNameEn,
+        a.loanAmount,
+        a.termMonths,
+        a.monthlyIncome || 0,
+        a.purpose || "",
+        a.collateralType || "",
+        a.status,
+        a.submissionDate || "",
+      ]),
+      filenamePrefix: "Ethio_Microcredit_Loan_Applications",
+      successMessage: "Exported Ethio Microcredit loan leads to CSV file successfully.",
+    });
+  }
 
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Ethio_Microcredit_Loan_Applications_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    this.showToast("Exported Ethio Microcredit loan leads to CSV file successfully.");
+  exportInquiriesCSV() {
+    if (!this.currentUser && !this.previewMode) {
+      this.showToast("Please sign in to export inquiries.");
+      return;
+    }
+
+    this.downloadCsvFile({
+      headers: ["Ticket ID", "Sender Name", "Phone", "Email", "Category", "Message", "Status", "Handled By", "Staff Notes", "Submitted"],
+      rows: this.inquiries.map(i => [
+        i.ticketId,
+        i.fullName,
+        i.phone || "",
+        i.email || "",
+        i.category || "",
+        i.message || "",
+        i.status || "Open",
+        i.handledBy || "",
+        i.staffNotes || "",
+        i.submissionDate || "",
+      ]),
+      filenamePrefix: "Ethio_Microcredit_Customer_Inquiries",
+      successMessage: "Exported Ethio Microcredit customer inquiries to CSV file successfully.",
+    });
   }
 
   showToast(message) {
