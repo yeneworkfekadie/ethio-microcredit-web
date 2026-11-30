@@ -3,6 +3,7 @@ import { DIGAF_DATA } from "./data.js";
 import { currentLanguage, setLanguage, t } from "./i18n.js";
 import { LoanCalculator } from "./calculator.js";
 import { StaffPortalManager } from "./admin.js";
+import { createLoanApplication, submitContactInquiry } from "./api.js";
 
 class AppManager {
   constructor() {
@@ -25,6 +26,7 @@ class AppManager {
     this.bindDocPreviewModal();
     this.bindNewsModal();
     this.bindArchitectureModal();
+    this.bindGlobalModalShortcuts();
 
     // Listen to language changes
     document.addEventListener("languageChanged", () => {
@@ -719,7 +721,7 @@ class AppManager {
     setTimeout(() => inputEl.classList.remove("input-error"), 3000);
   }
 
-  submitApplication() {
+  async submitApplication() {
     const consent = document.getElementById("appConsentCheckbox");
     const turnstile = document.getElementById("turnstileCheckbox");
 
@@ -734,29 +736,35 @@ class AppManager {
     }
 
     // Collect Data
-    const name = document.getElementById("appApplicantName").value;
-    const phone = document.getElementById("appApplicantPhone").value;
-    const email = document.getElementById("appApplicantEmail").value;
-    const city = document.getElementById("appApplicantCity").value;
-    const subcity = document.getElementById("appApplicantSubcity").value;
+    const name = document.getElementById("appApplicantName").value.trim();
+    const phone = document.getElementById("appApplicantPhone").value.trim();
+    const email = document.getElementById("appApplicantEmail").value.trim();
+    const city = document.getElementById("appApplicantCity").value.trim();
+    const subcity = document.getElementById("appApplicantSubcity").value.trim();
     const prodId = document.getElementById("appProductSelect").value;
     const amount = parseFloat(document.getElementById("appLoanAmountInput").value);
     const tenor = parseInt(document.getElementById("appLoanTenorInput").value, 10);
-    const purpose = document.getElementById("appLoanPurposeInput").value;
+    const purpose = document.getElementById("appLoanPurposeInput").value.trim();
     const income = parseFloat(document.getElementById("appMonthlyIncomeInput").value);
     const collateral = document.getElementById("appCollateralSelect").value;
     const branch = document.getElementById("appBranchSelect").value;
 
     const matchedProd = DIGAF_DATA.products.find(p => p.id === prodId) || DIGAF_DATA.products[0];
-    const refId = `EMC-2025-${Math.floor(1000 + Math.random() * 9000)}`;
+    const submitBtn = document.getElementById("appSubmitBtn");
+    const originalBtnText = submitBtn ? submitBtn.textContent : "";
 
-    const newApp = {
-      refId,
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting...";
+    }
+
+    const payload = {
       applicantName: name,
       phone,
       email,
-      subcity,
       city,
+      subcity,
+      productId: matchedProd.id,
       productNameEn: matchedProd.titleEn,
       productNameAm: matchedProd.titleAm,
       loanAmount: amount,
@@ -764,15 +772,47 @@ class AppManager {
       monthlyIncome: income,
       purpose,
       collateralType: collateral,
-      status: "Under Review",
-      submissionDate: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      assignedOfficer: "Pending Queue (" + branch + ")"
+      preferredBranch: branch
     };
 
-    // Push to admin portal manager
-    if (window.staffPortalManager) {
-      window.staffPortalManager.addApplication(newApp);
+    let savedApp = null;
+    let persisted = false;
+
+    try {
+      const response = await createLoanApplication(payload);
+      savedApp = response.data;
+      persisted = true;
+    } catch (err) {
+      if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
+        const fallbackRefId = `EMC-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+        savedApp = {
+          refId: fallbackRefId,
+          ...payload,
+          status: "Under Review",
+          submissionDate: new Date().toISOString().replace('T', ' ').slice(0, 16),
+          assignedOfficer: "Pending Queue (" + branch + ")"
+        };
+      } else {
+        this.showToast(err.message || "Failed to submit application.");
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalBtnText;
+        }
+        return;
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalBtnText;
+      }
     }
+
+    // Sync into Staff Portal view
+    if (window.staffPortalManager && savedApp) {
+      window.staffPortalManager.addApplication(savedApp);
+    }
+
+    const refId = savedApp.refId;
 
     // Show success view inside modal
     document.getElementById("appFormContent").style.display = "none";
@@ -781,10 +821,14 @@ class AppManager {
     if (successScreen) {
       successScreen.style.display = "block";
       document.getElementById("appGeneratedTrackingCode").textContent = refId;
-      document.getElementById("appAssignedBranchNotice").textContent = `Assigned to: Ethio Microcredit ${branch} (credit@ethiomicrocredit.com)`;
+      document.getElementById("appAssignedBranchNotice").textContent = `Assigned to: ${savedApp.assignedOfficer} · ${branch} (credit@ethiomicrocredit.com)`;
     }
 
-    this.showToast(`Application ${refId} successfully submitted and dispatched!`);
+    this.showToast(
+      persisted
+        ? `Application ${refId} saved and dispatched to Ethio Microcredit Gateway!`
+        : `Application ${refId} submitted in preview mode (connect PostgreSQL on Vercel to persist).`
+    );
   }
 
   resetAppForm() {
@@ -807,13 +851,44 @@ class AppManager {
     const form = document.getElementById("contactForm");
     if (!form) return;
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const name = document.getElementById("contactNameInput").value;
+      const name = document.getElementById("contactNameInput").value.trim();
+      const phone = document.getElementById("contactPhoneInput").value.trim();
+      const email = document.getElementById("contactEmailInput").value.trim();
       const category = document.getElementById("contactCategorySelect").value;
+      const message = document.getElementById("contactMessageInput").value.trim();
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const originalText = submitBtn ? submitBtn.textContent : "";
 
-      this.showToast(`Inquiry received from ${name}. Routed to ${category} dispatch queue.`);
-      form.reset();
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending...";
+      }
+
+      try {
+        const res = await submitContactInquiry({
+          fullName: name,
+          phone,
+          email,
+          category,
+          message
+        });
+        this.showToast(`Inquiry ${res.ticketId} saved! Routed to ${category} dispatch queue.`);
+        form.reset();
+      } catch (err) {
+        if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
+          this.showToast(`Inquiry from ${name} received in preview mode (connect PostgreSQL to persist).`);
+          form.reset();
+        } else {
+          this.showToast(err.message || "Could not send inquiry. Please verify your details.");
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
+        }
+      }
     });
   }
 
@@ -860,6 +935,38 @@ class AppManager {
     if (closeFooterBtn) {
       closeFooterBtn.addEventListener('click', closeModal);
     }
+  }
+
+  bindGlobalModalShortcuts() {
+    const syncBodyModalState = () => {
+      const hasOpenModal = document.querySelector('.modal-overlay.active, .mobile-drawer.active');
+      if (!hasOpenModal) {
+        document.body.classList.remove('modal-open');
+      }
+    };
+
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+          overlay.classList.remove('active');
+          syncBodyModalState();
+        }
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const detailModal = document.getElementById('leadDetailModal');
+      if (detailModal?.classList.contains('active')) {
+        detailModal.classList.remove('active');
+        syncBodyModalState();
+        return;
+      }
+      document.querySelectorAll('.modal-overlay.active, .mobile-drawer.active').forEach(el => {
+        el.classList.remove('active');
+      });
+      syncBodyModalState();
+    });
   }
 
   showToast(message) {

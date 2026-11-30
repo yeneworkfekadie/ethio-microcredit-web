@@ -911,9 +911,10 @@
     <div class="modal-container modal-lg">
       <div class="modal-header">
         <div class="modal-title-wrap">
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
             <span style="font-size: 1.25rem;">🔐</span>
-            <h3 id="staffModalHeading" data-i18n="staffModalTitle">Ethio Microcredit Operations Portal (Staff Demo)</h3>
+            <h3 id="staffModalHeading" data-i18n="staffModalTitle">Ethio Microcredit Operations Portal</h3>
+            <span id="staffDbStatusBadge" style="font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 9999px; background: var(--slate-100); color: var(--slate-600);">Syncing...</span>
           </div>
           <p data-i18n="staffModalSubtitle">Real-time inbound loan application review & underwriting lead management dashboard</p>
         </div>
@@ -949,9 +950,12 @@
             <button class="staff-filter-btn" data-filter="approved" data-i18n="staffBtnFilterApproved">Approved</button>
           </div>
 
-          <div style="display: flex; gap: 0.5rem;">
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
             <input type="text" id="staffSearchInput" class="staff-search-input" placeholder="Search applicant, Ref ID...">
-            <button id="staffExportBtn" class="btn btn-outline-sm" data-i18n="staffBtnExport">
+            <button id="staffRefreshBtn" type="button" class="btn btn-outline-sm">
+              🔄 Refresh
+            </button>
+            <button id="staffExportBtn" type="button" class="btn btn-outline-sm" data-i18n="staffBtnExport">
               📊 Export CSV
             </button>
           </div>

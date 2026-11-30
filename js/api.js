@@ -1,0 +1,67 @@
+// Shared API Client for Ethio Microcredit Providers S.C
+
+export class ApiError extends Error {
+  constructor(message, status = 500, code = 'API_ERROR') {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function apiRequest(path, options = {}) {
+  const response = await fetch(path, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      payload?.error || `Request failed with status ${response.status}`,
+      response.status,
+      payload?.code || 'HTTP_ERROR'
+    );
+  }
+
+  return payload;
+}
+
+export async function fetchLoanApplications(filters = {}) {
+  const params = new URLSearchParams();
+  if (filters.status && filters.status !== 'all') params.set('status', filters.status);
+  if (filters.search) params.set('search', filters.search);
+  const query = params.toString();
+  const res = await apiRequest(`/api/v1/loan-applications${query ? `?${query}` : ''}`);
+  return res.data || [];
+}
+
+export async function createLoanApplication(application) {
+  return apiRequest('/api/v1/loan-applications', {
+    method: 'POST',
+    body: JSON.stringify(application),
+  });
+}
+
+export async function patchLoanApplicationStatus(refId, status, notes = '') {
+  return apiRequest(`/api/v1/loan-applications/${encodeURIComponent(refId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, notes }),
+  });
+}
+
+export async function submitContactInquiry(inquiry) {
+  return apiRequest('/api/v1/inquiries', {
+    method: 'POST',
+    body: JSON.stringify(inquiry),
+  });
+}

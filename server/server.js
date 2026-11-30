@@ -1,151 +1,526 @@
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import { metric } from '@vercel/functions';
+import { ensureDatabaseReady, hasDatabaseConfig } from './db/pool.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+const ALLOWED_STATUSES = [
+  'Under Review',
+  'Pending Inspection',
+  'Docs Required',
+  'Approved',
+  'Disbursed',
+  'Rejected',
+];
 
 // Security & Utility Middlewares
 app.use(helmet());
 app.use(cors({ origin: '*' }));
 app.use(express.json());
-app.use(morgan('dev'));
+if (!process.env.VERCEL) {
+  app.use(morgan('dev'));
+}
 
-// In-Memory Storage for Demo/Mock
-let loanApplications = [
-  {
-    refId: 'EMC-2025-0101',
-    applicantName: 'Tadesse Bekele',
-    phone: '+251 911 234 567',
-    productName: 'Micro-Business Expansion Loan',
-    requestedAmount: 150000,
-    tenureMonths: 18,
-    branchName: 'Head Office - Refenti Building, Bole Bulbula',
-    status: 'Approved',
-    submittedAt: '2025-09-01T10:30:00Z'
-  },
-  {
-    refId: 'EMC-2025-0102',
-    applicantName: 'Hiwot Alemayehu',
-    phone: '+251 922 345 678',
-    productName: 'Women Entrepreneurship Growth Fund',
-    requestedAmount: 85000,
-    tenureMonths: 12,
-    branchName: 'Merkato Commercial Branch',
-    status: 'Under Review',
-    submittedAt: '2025-09-02T14:15:00Z'
-  },
-  {
-    refId: 'EMC-2025-0103',
-    applicantName: 'Mulugeta Tesfaye',
-    phone: '+251 933 456 789',
-    productName: 'Agricultural Input & Equipment Credit',
-    requestedAmount: 200000,
-    tenureMonths: 12,
-    branchName: 'Hawassa Central Branch',
-    status: 'Pending Review',
-    submittedAt: '2025-09-03T09:45:00Z'
+function assignOfficerForBranch(branch = '') {
+  const normalized = branch.toLowerCase();
+  if (normalized.includes('merkato')) return 'Abigya Mesfin';
+  if (normalized.includes('adama') || normalized.includes('hawassa') || normalized.includes('bahir dar')) {
+    return 'Dawit Hailu';
   }
-];
+  return 'Selamawit Bekele';
+}
+
+function formatSubmissionDate(value) {
+  if (!value) return '';
+  return new Date(value).toISOString().replace('T', ' ').slice(0, 16);
+}
+
+function mapApplicationRow(row) {
+  return {
+    refId: row.ref_id,
+    applicantName: row.applicant_name,
+    phone: row.phone,
+    email: row.email || '',
+    city: row.city,
+    subcity: row.subcity_kebele || '',
+    productId: row.product_id || null,
+    productNameEn: row.product_title_en || row.product_name_en || 'Microcredit Facility',
+    productNameAm: row.product_title_am || row.product_name_am || row.product_name_en || 'አነስተኛ ብድር',
+    loanAmount: Number(row.loan_amount),
+    termMonths: Number(row.term_months),
+    monthlyIncome: Number(row.monthly_income || 0),
+    purpose: row.purpose || '',
+    collateralType: row.collateral_type || 'Guarantor',
+    preferredBranch: row.preferred_branch,
+    status: row.status,
+    assignedOfficer: row.assigned_officer || `Pending Queue (${row.preferred_branch})`,
+    underwriterNotes: row.underwriter_notes || '',
+    submissionDate: formatSubmissionDate(row.submission_date),
+    submittedAt: row.submission_date,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function getDbOrRespond(res) {
+  if (!hasDatabaseConfig()) {
+    res.status(503).json({
+      success: false,
+      code: 'DATABASE_NOT_CONFIGURED',
+      error: 'PostgreSQL database is not configured yet. Connect Postgres in Vercel Storage or set DATABASE_URL.',
+    });
+    return null;
+  }
+  return ensureDatabaseReady();
+}
 
 // Health Endpoint
-app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    status: 'UP',
-    service: 'Ethio Microcredit API Gateway',
-    timestamp: new Date().toISOString(),
-    version: '1.0.0',
-    nbeComplianceStatus: 'VERIFIED'
-  });
-});
-
-// GET Loan Applications
-app.get('/api/v1/loan-applications', (req, res) => {
-  const { status, branch } = req.query;
-  let results = [...loanApplications];
-  if (status) {
-    results = results.filter(app => app.status.toLowerCase() === status.toLowerCase());
-  }
-  if (branch) {
-    results = results.filter(app => app.branchName.toLowerCase().includes(branch.toLowerCase()));
-  }
-  res.json({
-    success: true,
-    count: results.length,
-    data: results
-  });
-});
-
-// POST Loan Application
-app.post('/api/v1/loan-applications', (req, res) => {
-  const { applicantName, phone, nationalId, businessType, productName, requestedAmount, tenureMonths, branchName } = req.body;
-  if (!applicantName || !phone || !productName || !requestedAmount) {
-    return res.status(400).json({
-      success: false,
-      error: 'Missing required fields: applicantName, phone, productName, requestedAmount'
+app.get('/api/health', async (_req, res) => {
+  if (!hasDatabaseConfig()) {
+    return res.status(200).json({
+      status: 'UP',
+      service: 'Ethio Microcredit API Gateway',
+      database: 'not_configured',
+      storageMode: 'unconfigured',
+      timestamp: new Date().toISOString(),
+      version: '1.0.0',
+      nbeComplianceStatus: 'VERIFIED',
     });
   }
 
-  const randomNum = Math.floor(1000 + Math.random() * 9000);
-  const refId = `EMC-${new Date().getFullYear()}-${randomNum}`;
+  try {
+    const db = await ensureDatabaseReady();
+    await db.query('SELECT 1');
+    return res.status(200).json({
+      status: 'UP',
+      service: 'Ethio Microcredit API Gateway',
+      database: 'connected',
+      storageMode: 'postgresql',
+      timestamp: new Date().toISOString(),
+      version: '1.0.0',
+      nbeComplianceStatus: 'VERIFIED',
+    });
+  } catch (err) {
+    console.error('Database healthcheck failed:', err);
+    return res.status(503).json({
+      status: 'DEGRADED',
+      service: 'Ethio Microcredit API Gateway',
+      database: 'error',
+      error: 'Database connection failed',
+      timestamp: new Date().toISOString(),
+      version: '1.0.0',
+    });
+  }
+});
 
-  const newApp = {
-    refId,
-    applicantName,
-    phone,
-    nationalId: nationalId || 'N/A',
-    businessType: businessType || 'General Retail',
-    productName,
-    requestedAmount: Number(requestedAmount),
-    tenureMonths: Number(tenureMonths) || 12,
-    branchName: branchName || 'Head Office - Refenti Building, Bole Bulbula',
-    status: 'Pending Review',
-    submittedAt: new Date().toISOString()
-  };
+// GET Loan Applications
+app.get('/api/v1/loan-applications', async (req, res) => {
+  const startedAt = performance.now();
+  let outcome = 'success';
 
-  loanApplications.unshift(newApp);
+  try {
+    const db = await getDbOrRespond(res);
+    if (!db) return;
 
-  res.status(201).json({
-    success: true,
-    message: 'Application submitted successfully to Ethio Microcredit Underwriting Gateway.',
-    referenceId: refId,
-    data: newApp
-  });
+    const { status, branch, search } = req.query;
+    const conditions = [];
+    const params = [];
+
+    if (status && status !== 'all') {
+      if (status === 'pending') {
+        conditions.push(`la.status IN ('Under Review', 'Pending Inspection', 'Docs Required')`);
+      } else if (status === 'approved') {
+        conditions.push(`la.status IN ('Approved', 'Disbursed')`);
+      } else {
+        params.push(status);
+        conditions.push(`LOWER(la.status::text) = LOWER($${params.length})`);
+      }
+    }
+
+    if (branch) {
+      params.push(`%${branch}%`);
+      conditions.push(`la.preferred_branch ILIKE $${params.length}`);
+    }
+
+    if (search) {
+      params.push(`%${search}%`);
+      const idx = params.length;
+      conditions.push(
+        `(la.ref_id ILIKE $${idx} OR la.applicant_name ILIKE $${idx} OR la.phone ILIKE $${idx} OR la.city ILIKE $${idx})`
+      );
+    }
+
+    const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const result = await db.query(
+      `SELECT
+        la.*,
+        lp.title_en AS product_title_en,
+        lp.title_am AS product_title_am
+       FROM loan_applications la
+       LEFT JOIN loan_products lp ON la.product_id = lp.id
+       ${whereClause}
+       ORDER BY la.submission_date DESC`,
+      params
+    );
+
+    const data = result.rows.map(mapApplicationRow);
+    return res.json({
+      success: true,
+      count: data.length,
+      data,
+    });
+  } catch (err) {
+    outcome = 'error';
+    console.error('Failed to list loan applications:', err);
+    return res.status(500).json({ success: false, error: 'Failed to retrieve loan applications.' });
+  } finally {
+    metric('db.query.duration_ms', performance.now() - startedAt, {
+      operation: 'list_applications',
+      outcome,
+    });
+  }
+});
+
+// GET Single Loan Application by Reference ID
+app.get('/api/v1/loan-applications/:refId', async (req, res) => {
+  const startedAt = performance.now();
+  let outcome = 'success';
+
+  try {
+    const db = await getDbOrRespond(res);
+    if (!db) return;
+
+    const result = await db.query(
+      `SELECT
+        la.*,
+        lp.title_en AS product_title_en,
+        lp.title_am AS product_title_am
+       FROM loan_applications la
+       LEFT JOIN loan_products lp ON la.product_id = lp.id
+       WHERE UPPER(la.ref_id) = UPPER($1)`,
+      [req.params.refId]
+    );
+
+    if (result.rowCount === 0) {
+      outcome = 'not_found';
+      return res.status(404).json({ success: false, error: 'Application not found.' });
+    }
+
+    return res.json({
+      success: true,
+      data: mapApplicationRow(result.rows[0]),
+    });
+  } catch (err) {
+    outcome = 'error';
+    console.error('Failed to fetch loan application:', err);
+    return res.status(500).json({ success: false, error: 'Failed to fetch loan application.' });
+  } finally {
+    metric('db.query.duration_ms', performance.now() - startedAt, {
+      operation: 'get_application',
+      outcome,
+    });
+  }
+});
+
+// POST Loan Application
+app.post('/api/v1/loan-applications', async (req, res) => {
+  const startedAt = performance.now();
+  let outcome = 'success';
+  let metricProduct = 'unknown';
+
+  try {
+    const db = await getDbOrRespond(res);
+    if (!db) return;
+
+    const body = req.body || {};
+    const applicantName = String(body.applicantName || '').trim();
+    const phone = String(body.phone || '').trim();
+    const email = body.email ? String(body.email).trim() : null;
+    const city = String(body.city || 'Addis Ababa').trim();
+    const subcity = String(body.subcity || '').trim();
+    const productId = body.productId ? String(body.productId).trim() : null;
+    const productName = body.productName ? String(body.productName).trim() : null;
+    const loanAmount = Number(body.loanAmount ?? body.requestedAmount);
+    const termMonths = parseInt(body.termMonths ?? body.tenureMonths ?? 12, 10);
+    const monthlyIncome = Number(body.monthlyIncome ?? 0);
+    const purpose = String(body.purpose || '').trim();
+    const collateralType = String(body.collateralType || 'Guarantor').trim();
+    const preferredBranch = String(
+      body.preferredBranch || body.branchName || 'Bole Bulbula Head Office (Main Service Center)'
+    ).trim();
+
+    if (!applicantName || !phone || (!productId && !productName) || !Number.isFinite(loanAmount) || loanAmount <= 0) {
+      outcome = 'validation_error';
+      return res.status(400).json({
+        success: false,
+        error: 'Missing or invalid required fields: applicantName, phone, product, loanAmount',
+      });
+    }
+
+    let matchedProduct = null;
+    if (productId) {
+      const prodResult = await db.query(
+        `SELECT id, title_en, title_am FROM loan_products WHERE id = $1`,
+        [productId]
+      );
+      matchedProduct = prodResult.rows[0] || null;
+    }
+
+    const effectiveProductId = matchedProduct ? matchedProduct.id : null;
+    const productNameEn = matchedProduct?.title_en || body.productNameEn || productName || 'Microcredit Facility';
+    const productNameAm = matchedProduct?.title_am || body.productNameAm || productNameEn;
+    metricProduct = effectiveProductId || 'custom';
+
+    const refId = `EMC-${new Date().getFullYear()}-${crypto.randomInt(1000, 9999)}`;
+    const assignedOfficer = assignOfficerForBranch(preferredBranch);
+    const clientIp = (req.headers['x-forwarded-for'] || req.ip || '').toString().split(',')[0].trim();
+
+    const insertResult = await db.query(
+      `INSERT INTO loan_applications (
+        ref_id, applicant_name, phone, email, city, subcity_kebele,
+        product_id, product_name_en, product_name_am, loan_amount,
+        term_months, monthly_income, purpose, collateral_type,
+        preferred_branch, status, assigned_officer
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'Under Review',$16)
+      RETURNING *`,
+      [
+        refId,
+        applicantName,
+        phone,
+        email,
+        city,
+        subcity,
+        effectiveProductId,
+        productNameEn,
+        productNameAm,
+        loanAmount,
+        Number.isFinite(termMonths) && termMonths > 0 ? termMonths : 12,
+        Number.isFinite(monthlyIncome) && monthlyIncome >= 0 ? monthlyIncome : 0,
+        purpose,
+        collateralType,
+        preferredBranch,
+        assignedOfficer,
+      ]
+    );
+
+    const createdRow = insertResult.rows[0];
+    await db.query(
+      `INSERT INTO compliance_audit_logs (ref_id, action, previous_state, new_state, ip_address)
+       VALUES ($1, 'APPLICATION_SUBMITTED', NULL, $2, $3)`,
+      [
+        refId,
+        JSON.stringify({ status: 'Under Review', loanAmount, preferredBranch }),
+        clientIp || null,
+      ]
+    );
+
+    const data = mapApplicationRow({
+      ...createdRow,
+      product_title_en: productNameEn,
+      product_title_am: productNameAm,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Application submitted successfully to Ethio Microcredit Underwriting Gateway.',
+      referenceId: refId,
+      data,
+    });
+  } catch (err) {
+    outcome = 'error';
+    console.error('Failed to submit loan application:', err);
+    return res.status(500).json({ success: false, error: 'Failed to submit loan application.' });
+  } finally {
+    metric('loan_applications.submitted', 1, { outcome, product: metricProduct });
+    metric('db.query.duration_ms', performance.now() - startedAt, {
+      operation: 'create_application',
+      outcome,
+    });
+  }
 });
 
 // PATCH Status
-app.patch('/api/v1/loan-applications/:refId/status', (req, res) => {
-  const { refId } = req.params;
-  const { status, notes } = req.body;
+app.patch('/api/v1/loan-applications/:refId/status', async (req, res) => {
+  const startedAt = performance.now();
+  let outcome = 'success';
+  const requestedStatus = String(req.body?.status || '').trim();
 
-  const appIndex = loanApplications.findIndex(a => a.refId === refId);
-  if (appIndex === -1) {
-    return res.status(404).json({ success: false, error: 'Application not found' });
+  if (!ALLOWED_STATUSES.includes(requestedStatus)) {
+    return res.status(400).json({
+      success: false,
+      error: `Invalid status. Allowed values: ${ALLOWED_STATUSES.join(', ')}`,
+    });
   }
 
-  loanApplications[appIndex].status = status || loanApplications[appIndex].status;
-  loanApplications[appIndex].underwriterNotes = notes || loanApplications[appIndex].underwriterNotes;
-  loanApplications[appIndex].updatedAt = new Date().toISOString();
+  let client;
+  try {
+    const db = await getDbOrRespond(res);
+    if (!db) return;
 
-  res.json({
-    success: true,
-    message: `Application ${refId} status updated to ${status}`,
-    data: loanApplications[appIndex]
-  });
+    const { refId } = req.params;
+    const notes = req.body?.notes !== undefined ? String(req.body.notes).trim() : null;
+    const clientIp = (req.headers['x-forwarded-for'] || req.ip || '').toString().split(',')[0].trim();
+
+    client = await db.connect();
+    await client.query('BEGIN');
+
+    const existing = await client.query(
+      `SELECT * FROM loan_applications WHERE ref_id = $1 FOR UPDATE`,
+      [refId]
+    );
+
+    if (existing.rowCount === 0) {
+      await client.query('ROLLBACK');
+      outcome = 'not_found';
+      return res.status(404).json({ success: false, error: 'Application not found.' });
+    }
+
+    const prevRow = existing.rows[0];
+    const updated = await client.query(
+      `UPDATE loan_applications
+       SET status = $1::loan_status,
+           underwriter_notes = COALESCE($2, underwriter_notes),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE ref_id = $3
+       RETURNING *`,
+      [requestedStatus, notes, refId]
+    );
+
+    await client.query(
+      `INSERT INTO compliance_audit_logs (ref_id, action, previous_state, new_state, ip_address)
+       VALUES ($1, 'STATUS_UPDATED', $2, $3, $4)`,
+      [
+        refId,
+        JSON.stringify({ status: prevRow.status, notes: prevRow.underwriter_notes || null }),
+        JSON.stringify({ status: requestedStatus, notes }),
+        clientIp || null,
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    const enriched = await db.query(
+      `SELECT
+        la.*,
+        lp.title_en AS product_title_en,
+        lp.title_am AS product_title_am
+       FROM loan_applications la
+       LEFT JOIN loan_products lp ON la.product_id = lp.id
+       WHERE la.ref_id = $1`,
+      [refId]
+    );
+
+    return res.json({
+      success: true,
+      message: `Application ${refId} status updated to ${requestedStatus}`,
+      data: mapApplicationRow(enriched.rows[0] || updated.rows[0]),
+    });
+  } catch (err) {
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // ignore rollback error
+      }
+    }
+    outcome = 'error';
+    console.error('Failed to update application status:', err);
+    return res.status(500).json({ success: false, error: 'Failed to update application status.' });
+  } finally {
+    if (client) client.release();
+    metric('loan_applications.status_updated', 1, { outcome, status: requestedStatus });
+    metric('db.query.duration_ms', performance.now() - startedAt, {
+      operation: 'update_application_status',
+      outcome,
+    });
+  }
 });
 
 // POST Contact Inquiries
-app.post('/api/v1/inquiries', (req, res) => {
-  const { fullName, email, phone, subject, message } = req.body;
-  res.status(200).json({
-    success: true,
-    message: 'Inquiry received. A representative will contact you within 24 business hours.',
-    ticketId: `TKT-${Math.floor(100000 + Math.random() * 900000)}`
+app.post('/api/v1/inquiries', async (req, res) => {
+  const startedAt = performance.now();
+  let outcome = 'success';
+
+  try {
+    const db = await getDbOrRespond(res);
+    if (!db) return;
+
+    const body = req.body || {};
+    const fullName = String(body.fullName || body.name || '').trim();
+    const email = String(body.email || '').trim();
+    const phone = String(body.phone || '').trim();
+    const category = String(body.category || body.subject || 'General Customer Inquiry').trim();
+    const message = String(body.message || '').trim();
+
+    if (!fullName || !email || !message) {
+      outcome = 'validation_error';
+      return res.status(400).json({
+        success: false,
+        error: 'Missing required fields: fullName, email, message',
+      });
+    }
+
+    const ticketId = `TKT-${crypto.randomInt(100000, 999999)}`;
+    const result = await db.query(
+      `INSERT INTO contact_inquiries (ticket_id, full_name, phone, email, category, message)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [ticketId, fullName, phone, email, category, message]
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: 'Inquiry received and logged. A representative will contact you within 24 business hours.',
+      ticketId,
+      data: result.rows[0],
+    });
+  } catch (err) {
+    outcome = 'error';
+    console.error('Failed to submit inquiry:', err);
+    return res.status(500).json({ success: false, error: 'Failed to submit inquiry.' });
+  } finally {
+    metric('inquiries.submitted', 1, { outcome });
+    metric('db.query.duration_ms', performance.now() - startedAt, {
+      operation: 'create_inquiry',
+      outcome,
+    });
+  }
+});
+
+// Ensure API errors always return JSON
+app.use((err, _req, res, _next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ success: false, error: 'Invalid JSON request payload.' });
+  }
+  console.error('Unhandled API error:', err);
+  return res.status(err.status || 500).json({
+    success: false,
+    error: err.message || 'Internal server error.',
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`[Ethio Microcredit API] Server running on http://localhost:${PORT}`);
-  console.log(`[Health Endpoint] http://localhost:${PORT}/api/health`);
-});
+export default app;
+
+const isDirectExecution =
+  process.argv[1] && path.resolve(process.argv[1]) === __filename;
+
+if (!process.env.VERCEL && isDirectExecution) {
+  app.listen(PORT, () => {
+    console.log(`[Ethio Microcredit API] Server running on http://localhost:${PORT}`);
+    console.log(`[Health Endpoint] http://localhost:${PORT}/api/health`);
+  });
+}

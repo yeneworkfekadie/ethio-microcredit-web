@@ -1,12 +1,33 @@
-﻿-- Ethio Microcredit Providers S.C
--- Relational PostgreSQL Schema (Layer 4: Database & Media Storage)
+-- Ethio Microcredit Providers S.C
+-- Relational PostgreSQL Schema (Idempotent DDL for Vercel Postgres / Neon / PostgreSQL)
 
 -- 1. Enum Types
-CREATE TYPE loan_status AS ENUM ('Under Review', 'Pending Inspection', 'Docs Required', 'Approved', 'Disbursed', 'Rejected');
-CREATE TYPE user_role AS ENUM ('Administrator', 'Credit Officer', 'Branch Manager', 'Auditor');
+DO $$ BEGIN
+    CREATE TYPE loan_status AS ENUM (
+        'Under Review',
+        'Pending Inspection',
+        'Docs Required',
+        'Approved',
+        'Disbursed',
+        'Rejected'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE user_role AS ENUM (
+        'Administrator',
+        'Credit Officer',
+        'Branch Manager',
+        'Auditor'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
 -- 2. Staff & Credit Officers
-CREATE TABLE staff_users (
+CREATE TABLE IF NOT EXISTS staff_users (
     id SERIAL PRIMARY KEY,
     full_name VARCHAR(150) NOT NULL,
     email VARCHAR(150) UNIQUE NOT NULL,
@@ -18,7 +39,7 @@ CREATE TABLE staff_users (
 );
 
 -- 3. Loan Products Catalog
-CREATE TABLE loan_products (
+CREATE TABLE IF NOT EXISTS loan_products (
     id VARCHAR(50) PRIMARY KEY,
     title_en VARCHAR(200) NOT NULL,
     title_am VARCHAR(200) NOT NULL,
@@ -32,30 +53,34 @@ CREATE TABLE loan_products (
 );
 
 -- 4. Inbound Loan Applications
-CREATE TABLE loan_applications (
+CREATE TABLE IF NOT EXISTS loan_applications (
     ref_id VARCHAR(50) PRIMARY KEY,
     applicant_name VARCHAR(150) NOT NULL,
     phone VARCHAR(30) NOT NULL,
     email VARCHAR(150),
-    city VARCHAR(100) NOT NULL,
-    subcity_kebele VARCHAR(150) NOT NULL,
+    city VARCHAR(100) NOT NULL DEFAULT 'Addis Ababa',
+    subcity_kebele VARCHAR(150) NOT NULL DEFAULT '',
     product_id VARCHAR(50) REFERENCES loan_products(id),
+    product_name_en VARCHAR(200),
+    product_name_am VARCHAR(200),
     loan_amount NUMERIC(12, 2) NOT NULL,
     term_months INT NOT NULL,
-    monthly_income NUMERIC(12, 2) NOT NULL,
-    purpose TEXT NOT NULL,
-    collateral_type VARCHAR(150) NOT NULL,
-    preferred_branch VARCHAR(100) NOT NULL,
+    monthly_income NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    purpose TEXT NOT NULL DEFAULT '',
+    collateral_type VARCHAR(150) NOT NULL DEFAULT 'Guarantor',
+    preferred_branch VARCHAR(150) NOT NULL,
     status loan_status DEFAULT 'Under Review',
     assigned_officer_id INT REFERENCES staff_users(id),
+    assigned_officer VARCHAR(150),
+    underwriter_notes TEXT,
     submission_date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 5. Audit & Compliance Logs (NBE Regulatory Mandate)
-CREATE TABLE compliance_audit_logs (
+CREATE TABLE IF NOT EXISTS compliance_audit_logs (
     id BIGSERIAL PRIMARY KEY,
-    ref_id VARCHAR(50) REFERENCES loan_applications(ref_id),
+    ref_id VARCHAR(50) REFERENCES loan_applications(ref_id) ON DELETE CASCADE,
     actor_id INT REFERENCES staff_users(id),
     action VARCHAR(100) NOT NULL,
     previous_state JSONB,
@@ -65,7 +90,7 @@ CREATE TABLE compliance_audit_logs (
 );
 
 -- 6. Investor & Corporate Governance Documents
-CREATE TABLE governance_documents (
+CREATE TABLE IF NOT EXISTS governance_documents (
     id VARCHAR(50) PRIMARY KEY,
     category VARCHAR(50) NOT NULL,
     title_en VARCHAR(255) NOT NULL,
@@ -75,4 +100,23 @@ CREATE TABLE governance_documents (
     file_size VARCHAR(20) NOT NULL,
     auditor_issuer VARCHAR(200) NOT NULL,
     published_date DATE NOT NULL
+);
+
+-- 7. Customer & Investor Direct Inquiries
+CREATE TABLE IF NOT EXISTS contact_inquiries (
+    ticket_id VARCHAR(50) PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    phone VARCHAR(30),
+    email VARCHAR(150),
+    category VARCHAR(120) NOT NULL,
+    message TEXT NOT NULL,
+    status VARCHAR(50) DEFAULT 'Open',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 8. Bootstrap Metadata (tracks one-time initial sample seeding)
+CREATE TABLE IF NOT EXISTS app_metadata (
+    key VARCHAR(100) PRIMARY KEY,
+    value TEXT,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );

@@ -1,6 +1,16 @@
 // DIGAF Microcredit - Staff Credit Portal & Inbound Lead Management System
 import { DIGAF_DATA } from "./data.js";
 import { currentLanguage } from "./i18n.js";
+import { fetchLoanApplications, patchLoanApplicationStatus } from "./api.js";
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 export class StaffPortalManager {
   constructor() {
@@ -8,6 +18,7 @@ export class StaffPortalManager {
     this.activeFilter = "all";
     this.searchQuery = "";
     this.selectedApp = null;
+    this.isLiveDb = false;
     this.init();
   }
 
@@ -15,6 +26,7 @@ export class StaffPortalManager {
     this.bindEvents();
     this.renderStats();
     this.renderTable();
+    this.loadApplications({ silent: true });
 
     document.addEventListener("languageChanged", () => {
       this.renderTable();
@@ -22,11 +34,58 @@ export class StaffPortalManager {
     });
   }
 
+  setDbBadge(state, label) {
+    const badge = document.getElementById("staffDbStatusBadge");
+    if (!badge) return;
+
+    badge.textContent = label;
+    if (state === "live") {
+      badge.style.background = "#dcfce7";
+      badge.style.color = "#166534";
+    } else if (state === "loading") {
+      badge.style.background = "#e0f2fe";
+      badge.style.color = "#0369a1";
+    } else {
+      badge.style.background = "#fef3c7";
+      badge.style.color = "#92400e";
+    }
+  }
+
+  async loadApplications({ silent = false } = {}) {
+    this.setDbBadge("loading", "Syncing...");
+    try {
+      const records = await fetchLoanApplications();
+      this.applications = records;
+      this.isLiveDb = true;
+      this.setDbBadge("live", "Live PostgreSQL");
+      this.renderStats();
+      this.renderTable();
+      if (!silent) {
+        this.showToast(`Loaded ${records.length} application(s) from PostgreSQL.`);
+      }
+    } catch (err) {
+      this.isLiveDb = false;
+      const isUnconfigured = err?.status === 503;
+      this.setDbBadge(
+        "fallback",
+        isUnconfigured ? "Preview Mode (DB Not Configured)" : "Preview Mode (API Offline)"
+      );
+      if (!silent) {
+        this.showToast(
+          isUnconfigured
+            ? "Database not configured yet — showing local preview leads."
+            : "Could not reach backend API — showing local preview leads."
+        );
+      }
+    }
+  }
+
   bindEvents() {
     const portalBtn = document.getElementById("staffPortalNavBtn");
     const closeBtn = document.getElementById("closeStaffModalBtn");
     const filterBtns = document.querySelectorAll(".staff-filter-btn");
     const searchInput = document.getElementById("staffSearchInput");
+    const refreshBtn = document.getElementById("staffRefreshBtn");
     const exportBtn = document.getElementById("staffExportBtn");
     const closeDetailBtn = document.getElementById("closeLeadDetailModalBtn");
     const approveBtn = document.getElementById("staffActionApproveBtn");
@@ -45,7 +104,7 @@ export class StaffPortalManager {
     }
 
     filterBtns.forEach(btn => {
-      btn.addEventListener("click", (e) => {
+      btn.addEventListener("click", () => {
         filterBtns.forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         this.activeFilter = btn.getAttribute("data-filter");
@@ -60,28 +119,54 @@ export class StaffPortalManager {
       });
     }
 
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => this.loadApplications({ silent: false }));
+    }
+
     if (exportBtn) {
       exportBtn.addEventListener("click", () => this.exportCSV());
     }
 
     if (approveBtn) {
-      approveBtn.addEventListener("click", () => {
-        if (this.selectedApp) {
-          this.updateAppStatus(this.selectedApp.refId, "Approved");
-          this.closeDetailModal();
-          this.showToast("Application approved for on-site credit assessment & document verification.");
-        }
+      approveBtn.addEventListener("click", async () => {
+        if (!this.selectedApp) return;
+        await this.handleStatusAction(
+          "Approved",
+          "Application approved for on-site credit assessment & document verification."
+        );
       });
     }
 
     if (rejectBtn) {
-      rejectBtn.addEventListener("click", () => {
-        if (this.selectedApp) {
-          this.updateAppStatus(this.selectedApp.refId, "Docs Required");
-          this.closeDetailModal();
-          this.showToast("Requested supplemental collateral/income documents from applicant.");
-        }
+      rejectBtn.addEventListener("click", async () => {
+        if (!this.selectedApp) return;
+        await this.handleStatusAction(
+          "Docs Required",
+          "Requested supplemental collateral/income documents from applicant."
+        );
       });
+    }
+  }
+
+  async handleStatusAction(newStatus, successMessage) {
+    const approveBtn = document.getElementById("staffActionApproveBtn");
+    const rejectBtn = document.getElementById("staffActionRejectBtn");
+    if (approveBtn) approveBtn.disabled = true;
+    if (rejectBtn) rejectBtn.disabled = true;
+
+    try {
+      const result = await this.updateAppStatus(this.selectedApp.refId, newStatus);
+      this.closeDetailModal();
+      this.showToast(
+        result.persisted
+          ? successMessage
+          : `${successMessage} (Saved locally — connect PostgreSQL for persistence)`
+      );
+    } catch (err) {
+      this.showToast(err.message || "Failed to update application status.");
+    } finally {
+      if (approveBtn) approveBtn.disabled = false;
+      if (rejectBtn) rejectBtn.disabled = false;
     }
   }
 
@@ -92,6 +177,7 @@ export class StaffPortalManager {
       this.renderTable();
       modal.classList.add("active");
       document.body.classList.add("modal-open");
+      this.loadApplications({ silent: true });
     }
   }
 
@@ -104,17 +190,43 @@ export class StaffPortalManager {
   }
 
   addApplication(appData) {
-    this.applications.unshift(appData);
+    const existingIndex = this.applications.findIndex(a => a.refId === appData.refId);
+    if (existingIndex >= 0) {
+      this.applications[existingIndex] = appData;
+    } else {
+      this.applications.unshift(appData);
+    }
     this.renderStats();
     this.renderTable();
   }
 
-  updateAppStatus(refId, newStatus) {
-    const app = this.applications.find(a => a.refId === refId);
-    if (app) {
-      app.status = newStatus;
+  async updateAppStatus(refId, newStatus) {
+    try {
+      const response = await patchLoanApplicationStatus(refId, newStatus);
+      const updatedApp = response?.data;
+      const idx = this.applications.findIndex(a => a.refId === refId);
+      if (updatedApp) {
+        if (idx >= 0) this.applications[idx] = updatedApp;
+        else this.applications.unshift(updatedApp);
+      } else if (idx >= 0) {
+        this.applications[idx].status = newStatus;
+      }
+      this.isLiveDb = true;
+      this.setDbBadge("live", "Live PostgreSQL");
       this.renderStats();
       this.renderTable();
+      return { persisted: true };
+    } catch (err) {
+      if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
+        const app = this.applications.find(a => a.refId === refId);
+        if (app) {
+          app.status = newStatus;
+          this.renderStats();
+          this.renderTable();
+        }
+        return { persisted: false };
+      }
+      throw err;
     }
   }
 
@@ -173,18 +285,18 @@ export class StaffPortalManager {
       const prodName = currentLanguage === "am" ? (app.productNameAm || app.productNameEn) : app.productNameEn;
 
       tr.innerHTML = `
-        <td class="font-mono font-bold text-emerald-800">${app.refId}</td>
+        <td class="font-mono font-bold text-emerald-800">${escapeHtml(app.refId)}</td>
         <td>
-          <div class="font-medium text-slate-900">${app.applicantName}</div>
-          <div class="text-xs text-slate-500">${app.phone}</div>
+          <div class="font-medium text-slate-900">${escapeHtml(app.applicantName)}</div>
+          <div class="text-xs text-slate-500">${escapeHtml(app.phone)}</div>
         </td>
-        <td><span class="facility-badge">${prodName}</span></td>
+        <td><span class="facility-badge">${escapeHtml(prodName)}</span></td>
         <td class="font-semibold text-slate-900">ETB ${new Intl.NumberFormat('en-US').format(app.loanAmount)}</td>
-        <td>${app.termMonths} mos</td>
-        <td class="text-xs text-slate-600">${app.city || 'Addis Ababa'}</td>
+        <td>${escapeHtml(app.termMonths)} mos</td>
+        <td class="text-xs text-slate-600">${escapeHtml(app.city || 'Addis Ababa')}</td>
         <td>${statusBadge}</td>
         <td>
-          <button class="action-btn-sm staff-view-btn" data-ref="${app.refId}">
+          <button class="action-btn-sm staff-view-btn" data-ref="${escapeHtml(app.refId)}">
             Review
           </button>
         </td>
