@@ -1,6 +1,6 @@
 // Ethio Microcredit Providers S.C - Static and dynamic data fixtures
 
-const DIGAF_DATA = {
+export const DIGAF_DATA = {
   institution: {
     nameEn: "Ethio Microcredit Providers S.C",
     nameAm: "ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ",

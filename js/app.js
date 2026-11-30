@@ -1,4 +1,8 @@
 // DIGAF Microcredit Providers S.C - Core Application Engine
+import { DIGAF_DATA } from "./data.js";
+import { currentLanguage, setLanguage, t } from "./i18n.js";
+import { LoanCalculator } from "./calculator.js";
+import { StaffPortalManager } from "./admin.js";
 
 class AppManager {
   constructor() {
@@ -834,20 +838,27 @@ class AppManager {
   }
 
   bindArchitectureModal() {
-    const archBtn = document.getElementById('archNavBtn');
+    const archBtn = document.getElementById('archBtn') || document.getElementById('archNavBtn');
     const closeBtn = document.getElementById('closeArchModalBtn');
+    const closeFooterBtn = document.getElementById('closeArchModalFooterBtn');
     const modal = document.getElementById('archModal');
+    const closeModal = () => {
+      if (!modal) return;
+      modal.classList.remove('active');
+      document.body.classList.remove('modal-open');
+    };
+
     if (archBtn && modal) {
       archBtn.addEventListener('click', () => {
         modal.classList.add('active');
         document.body.classList.add('modal-open');
       });
     }
-    if (closeBtn && modal) {
-      closeBtn.addEventListener('click', () => {
-        modal.classList.remove('active');
-        document.body.classList.remove('modal-open');
-      });
+    if (closeBtn) {
+      closeBtn.addEventListener('click', closeModal);
+    }
+    if (closeFooterBtn) {
+      closeFooterBtn.addEventListener('click', closeModal);
     }
   }
 
@@ -865,8 +876,14 @@ class AppManager {
 }
 
 // Instantiate managers upon DOM loading
-document.addEventListener("DOMContentLoaded", () => {
+function initApp() {
   window.staffPortalManager = new StaffPortalManager();
   window.loanCalculator = new LoanCalculator();
   window.appManager = new AppManager();
-});
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initApp);
+} else {
+  initApp();
+}

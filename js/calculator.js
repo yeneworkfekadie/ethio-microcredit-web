@@ -1,6 +1,8 @@
 // DIGAF Microcredit Interactive Loan Calculation & Amortization Engine
+import { DIGAF_DATA } from "./data.js";
+import { currentLanguage, t } from "./i18n.js";
 
-class LoanCalculator {
+export class LoanCalculator {
   constructor() {
     this.currentProduct = DIGAF_DATA.products[0];
     this.amount = 150000;

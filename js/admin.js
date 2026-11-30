@@ -1,6 +1,8 @@
 // DIGAF Microcredit - Staff Credit Portal & Inbound Lead Management System
+import { DIGAF_DATA } from "./data.js";
+import { currentLanguage } from "./i18n.js";
 
-class StaffPortalManager {
+export class StaffPortalManager {
   constructor() {
     this.applications = [...DIGAF_DATA.sampleApplications];
     this.activeFilter = "all";

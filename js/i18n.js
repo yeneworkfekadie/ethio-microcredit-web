@@ -1,6 +1,6 @@
 // Bilingual Localization Engine (English & Amharic) for Ethio Microcredit Providers S.C
 
-const I18N_DICT = {
+export const I18N_DICT = {
   en: {
     // Navigation
     navHome: "Home",
@@ -420,9 +420,9 @@ const I18N_DICT = {
   }
 };
 
-let currentLanguage = "en";
+export let currentLanguage = "en";
 
-function setLanguage(lang) {
+export function setLanguage(lang) {
   if (!I18N_DICT[lang]) return;
   currentLanguage = lang;
   document.documentElement.lang = lang;
@@ -456,6 +456,6 @@ function setLanguage(lang) {
   document.dispatchEvent(new CustomEvent("languageChanged", { detail: { lang } }));
 }
 
-function t(key) {
+export function t(key) {
   return (I18N_DICT[currentLanguage] && I18N_DICT[currentLanguage][key]) || key;
 }
