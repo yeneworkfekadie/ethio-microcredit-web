@@ -7,6 +7,38 @@ import { StaffPortalManager, escapeHtml, getStatusBadgeHTML } from "./admin.js";
 import { createLoanApplication, fetchLoanApplicationByRef, submitContactInquiry } from "./api.js";
 import { buildInstitutionalPdfBlob } from "./pdf.js";
 
+function buildAvatarFallbackSvg(fullName = "") {
+  const cleaned = String(fullName).replace(/^(Dr\.|Mr\.|Mrs\.|Ms\.)\s+/i, "").trim();
+  const initials =
+    cleaned
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0] || "")
+      .join("")
+      .toUpperCase() || "EM";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0d4a36"/><stop offset="100%" stop-color="#146c4f"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="200" cy="200" r="110" fill="rgba(245,158,11,0.14)"/><text x="200" y="224" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="112" font-weight="700" fill="#fbbf24">${initials.replace(/[^A-Z0-9]/g, "")}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function buildNewsBannerFallbackSvg(label = "ETHIO MICROCREDIT") {
+  const safeLabel = String(label).replace(/[^A-Za-z0-9 &/-]/g, "").slice(0, 28) || "ETHIO MICROCREDIT";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#062c20"/><stop offset="100%" stop-color="#0d4a36"/></linearGradient></defs><rect width="800" height="450" fill="url(#bg)"/><circle cx="680" cy="90" r="160" fill="rgba(245,158,11,0.10)"/><text x="56" y="215" font-family="system-ui,-apple-system,sans-serif" font-size="22" font-weight="700" fill="#fbbf24" letter-spacing="2">ETHIO MICROCREDIT PROVIDERS S.C</text><text x="56" y="258" font-family="system-ui,-apple-system,sans-serif" font-size="34" font-weight="700" fill="#ffffff">${safeLabel}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function attachImageFallback(imgEl, fallbackDataUri) {
+  if (!imgEl) return;
+  imgEl.addEventListener(
+    "error",
+    () => {
+      if (imgEl.src !== fallbackDataUri) {
+        imgEl.src = fallbackDataUri;
+      }
+    },
+    { once: true }
+  );
+}
+
 class AppManager {
   constructor() {
     this.currentStep = 1;
@@ -287,6 +319,7 @@ class AppManager {
           </div>
         </div>
       `;
+      attachImageFallback(card.querySelector(".leader-img"), buildAvatarFallbackSvg(member.name));
       container.appendChild(card);
     });
   }
@@ -333,7 +366,7 @@ class AppManager {
     list.innerHTML = "";
 
     if (docs.length === 0) {
-      list.innerHTML = `<div class="empty-docs-state"><p>No institutional documents match your search.</p></div>`;
+      list.innerHTML = `<div class="empty-docs-state"><p>${escapeHtml(t("docEmptySearch"))}</p></div>`;
       return;
     }
 
@@ -392,7 +425,7 @@ class AppManager {
     const date = currentLanguage === "am" ? doc.dateAm : doc.date;
 
     document.getElementById("docModalHeading").textContent = title;
-    document.getElementById("docModalMeta").textContent = `${doc.category.toUpperCase()} | ${doc.size} | ${doc.pages} Pages | ${date}`;
+    document.getElementById("docModalMeta").textContent = `${doc.category.toUpperCase()} | ${doc.size} | ${doc.pages} ${t("docPagesLabel")} | ${date}`;
     document.getElementById("docModalDesc").textContent = desc;
     document.getElementById("docModalAuditor").textContent = doc.auditor;
 
@@ -406,18 +439,18 @@ class AppManager {
   }
 
   triggerDocDownload(doc) {
-    const title = doc.titleEn;
+    const title = currentLanguage === "am" ? doc.titleAm : doc.titleEn;
     const blob = buildInstitutionalPdfBlob(doc);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Ethio_Microcredit_${doc.id.toUpperCase()}_Official.pdf`;
+    a.download = `Ethio_Microcredit_${doc.id.toUpperCase()}_Summary.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    this.showToast(`Downloading "${title}" PDF...`);
+    this.showToast(`Downloading "${title}" summary PDF...`);
   }
 
   bindDocPreviewModal() {
@@ -472,6 +505,7 @@ class AppManager {
         this.openNewsModal(item);
       });
 
+      attachImageFallback(card.querySelector(".news-img"), buildNewsBannerFallbackSvg(item.tagEn));
       grid.appendChild(card);
     });
   }
@@ -485,8 +519,10 @@ class AppManager {
     const date = currentLanguage === "am" ? item.dateAm : item.date;
 
     document.getElementById("newsModalTitle").textContent = title;
-    document.getElementById("newsModalMeta").textContent = `${tag} | Published: ${date}`;
-    document.getElementById("newsModalImg").src = item.image;
+    document.getElementById("newsModalMeta").textContent = `${tag} | ${t("newsPublishedLabel")} ${date}`;
+    const newsImg = document.getElementById("newsModalImg");
+    attachImageFallback(newsImg, buildNewsBannerFallbackSvg(item.tagEn));
+    newsImg.src = item.image;
     document.getElementById("newsModalContent").textContent =
       currentLanguage === "am" ? (item.contentAm || item.contentEn) : item.contentEn;
 

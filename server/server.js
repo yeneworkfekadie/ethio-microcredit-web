@@ -59,7 +59,7 @@ const limitLoanIntake = createRateLimiter({
   limit: 5,
   windowSeconds: 900,
   message:
-    'Too many loan application submissions from your network. Please wait a few minutes or call +251 11 555 0190.',
+    'Too many loan application submissions from your network. Please wait a few minutes or call +251 11 667 8920.',
 });
 
 const limitInquiries = createRateLimiter({

@@ -14,6 +14,8 @@ export const I18N_DICT = {
     navStaffPortal: "Staff Portal",
     hotlineLabel: "Direct Hotline:",
     nbeBadge: "Licensed & Supervised by NBE",
+    headquarters: "Refenti Building 2nd Floor, Bole Bulbula, Addis Ababa",
+    taglineEn: "Microcredit Providers",
 
     // Hero Section
     heroBadge: "Official Microcredit Institution of Ethiopia",
@@ -24,12 +26,27 @@ export const I18N_DICT = {
     heroCtaCalculate: "Estimate Your Loan",
     heroCtaProducts: "Explore Products",
     heroCtaGovernance: "Annual Reports & Governance",
+    trustNbe: "NBE Licensed",
+    trustTurnaround: "72h Turnaround",
+    trustBorrowers: "28,500+ Borrowers",
+    previewTitle: "Ethio Microcredit Portfolio",
+    previewActiveFY: "FY 2025/26 Active",
+    previewDisbursedLabel: "Disbursed Volume",
+    previewRepaymentLabel: "Repayment Performance",
+    previewInclusionLabel: "Female & Rural Inclusion Index",
+    previewInclusionValue: "54% Beneficiaries",
+    previewCtaBtn: "Start Online Loan Intake →",
+    badgeAgriTitle: "Agri-Finance Ready",
+    badgeAgriSub: "Seasonal Harvest Terms",
+    badgePortalTitle: "Encrypted Portal",
+    badgePortalSub: "256-Bit HTTPS Protection",
 
     // Trust Metrics Bar
     statActiveBorrowers: "Active Borrowers",
     statCapitalDisbursed: "Capital Disbursed",
     statRepaymentRate: "Repayment Rate",
     statBranches: "Branch Offices",
+    statBranchesVal: "6 Branches",
     statWomenEmpowered: "Women Beneficiaries",
 
     // Loan Calculator Section
@@ -89,17 +106,23 @@ export const I18N_DICT = {
     govFilterGov: "Governance Charters",
     govFilterImpact: "ESG & Impact",
     govFilterRegulatory: "NBE Regulatory",
+    govOversightTag: "Executive Oversight",
     docAuditorLabel: "Issued / Audited by:",
     docPagesLabel: "Pages",
-    docDownloadBtn: "Download PDF",
+    docDownloadBtn: "Download Summary PDF",
     docPreviewBtn: "Preview Summary",
+    docEmptySearch: "No institutional documents match your search.",
     leadershipTitle: "Executive Leadership & Board of Directors",
     leadershipSubtitle: "Governed by experienced Ethiopian economists, banking executives, and microfinance pioneers.",
     leadershipCredentials: "Credentials & Education",
 
     // Document Preview Modal
     docModalTitle: "Institutional Document Overview",
-    docModalDownload: "Download Complete Official PDF",
+    docSummaryHeading: "Executive Summary",
+    docIssuingBodyLabel: "Issuing Body:",
+    docComplianceLabel: "Compliance Status:",
+    docComplianceValue: "NBE Directives Certified",
+    docModalDownload: "Download Official Summary PDF",
     docModalClose: "Close Preview",
 
     // News & Impact Section
@@ -108,6 +131,8 @@ export const I18N_DICT = {
     newsSubtitle: "Discover how Ethio Microcredit is transforming grassroots communities, expanding agricultural productivity, and supporting urban traders.",
     readArticleBtn: "Read Full Announcement",
     shareArticleBtn: "Share Article",
+    newsPublishedLabel: "Published:",
+    newsCloseBtn: "Close Article",
 
     // Application Modal
     appModalTitle: "Digital Microcredit Application",
@@ -162,6 +187,12 @@ export const I18N_DICT = {
     contactSectionTag: "Get in Touch",
     contactTitle: "Connect with Our Financial Advisory Team",
     contactSubtitle: "Have questions about our credit products, investor partnerships, or branch services? Our team in Bole Bulbula is here to assist.",
+    contactHqLabel: "Headquarters",
+    contactHqAddr: "Refenti Building 2nd Floor, Bole Bulbula, Addis Ababa, Ethiopia",
+    contactDirectLabel: "Direct Inquiries",
+    contactCreditDeskLabel: "Credit Desk",
+    contactHoursLabel: "Working Hours",
+    contactHoursValue: "Mon - Fri: 8:00 AM - 5:00 PM | Sat: 8:30 AM - 12:30 PM",
     contactFormTitle: "Send a Direct Inquiry",
     contactName: "Your Full Name *",
     contactEmail: "Email Address *",
@@ -205,14 +236,24 @@ export const I18N_DICT = {
     trackModalTitle: "Track Your Loan Application",
     trackModalSubtitle: "Enter your reference code (e.g. EMC-2025-0841) to view real-time underwriting status.",
     trackBtnCheck: "Check Status",
+    trackSamplesLabel: "Try sample code:",
+    trackCloseBtn: "Close",
 
     // Footer
     footerAbout: "Ethio Microcredit Providers S.C is a premier Ethiopian microfinance institution dedicated to fostering financial inclusion, grassroots entrepreneurship, and sustainable community wealth.",
+    footerRegulatedPill: "Regulated by National Bank of Ethiopia",
     footerLinksTitle: "Quick Navigation",
     footerLegalTitle: "Governance & Disclosures",
+    footerLinkFin2025: "Audited Statements FY 2024/25",
+    footerLinkCharter: "Corporate Governance Charter",
+    footerLinkImpact: "Social & Gender Impact Report",
+    footerLinkNbe: "NBE Directives Compliance",
+    footerLinkBoard: "Executive Board Profiles",
     footerContactTitle: "Headquarters Contact",
+    footerApplyBtn: "Online Loan Application",
     footerNbeNotice: "Licensed and regulated by the National Bank of Ethiopia (NBE) under the Microfinance Business Proclamation No. 626/2009. All credit offerings subject to underwriting approval.",
-    footerCopyright: "© 2026 Ethio Microcredit Providers S.C. All rights reserved."
+    footerCopyright: "© 2026 Ethio Microcredit Providers S.C. All rights reserved.",
+    footerSecurityLine: "Secure HTTPS / TLS 1.3 Encryption | Bole Bulbula, Addis Ababa"
   },
 
   am: {
@@ -228,6 +269,8 @@ export const I18N_DICT = {
     navStaffPortal: "የሰራተኞች ፖርታል",
     hotlineLabel: "ቀጥታ መስመር፡",
     nbeBadge: "በኢትዮጵያ ብሔራዊ ባንክ ፈቃድ የተሰጠው",
+    headquarters: "ሬፌንቲ ህንፃ 2ኛ ፎቅ፣ ቦሌ ቡልቡላ፣ አዲስ አበባ",
+    taglineEn: "የማይክሮክሬዲት አቅራቢዎች",
 
     // Hero Section
     heroBadge: "የኢትዮጵያ ህጋዊ የማይክሮክሬዲት አቅራቢ ተቋም",
@@ -238,12 +281,27 @@ export const I18N_DICT = {
     heroCtaCalculate: "የብድር ክፍያዎን ያስሉ",
     heroCtaProducts: "የብድር አይነቶችን ይመልከቱ",
     heroCtaGovernance: "የኦዲት ሪፖርቶች እና አስተዳደር",
+    trustNbe: "በብሔራዊ ባንክ ፈቃድ የተሰጠው",
+    trustTurnaround: "በ72 ሰዓታት ውሳኔ",
+    trustBorrowers: "28,500+ ተጠቃሚዎች",
+    previewTitle: "የኢትዮ ማይክሮክሬዲት ፖርትፎሊዮ",
+    previewActiveFY: "2018 ዓ.ም ንቁ",
+    previewDisbursedLabel: "የተሰጠ ብድር መጠን",
+    previewRepaymentLabel: "የመመለስ አፈጻጸም",
+    previewInclusionLabel: "የሴቶች እና የገጠር ተጠቃሚነት",
+    previewInclusionValue: "54% ተጠቃሚዎች",
+    previewCtaBtn: "የኦንላይን ብድር ማመልከቻ ይጀምሩ →",
+    badgeAgriTitle: "ለግብርና ብድር ዝግጁ",
+    badgeAgriSub: "ወቅታዊ የመኸር ክፍያ",
+    badgePortalTitle: "ምስጢራዊነቱ የተጠበቀ ፖርታል",
+    badgePortalSub: "256-ቢት HTTPS ጥበቃ",
 
     // Trust Metrics Bar
     statActiveBorrowers: "ተጠቃሚ ደንበኞች",
     statCapitalDisbursed: "የተሰጠ አጠቃላይ ብድር",
     statRepaymentRate: "የመመለስ ምጣኔ",
     statBranches: "የቅርንጫፎች ብዛት",
+    statBranchesVal: "6 ቅርንጫፎች",
     statWomenEmpowered: "የሴት ተጠቃሚዎች",
 
     // Loan Calculator Section
@@ -303,17 +361,23 @@ export const I18N_DICT = {
     govFilterGov: "የአስተዳደር ቻርተር",
     govFilterImpact: "ማህበራዊ ተፅእኖ",
     govFilterRegulatory: "የብሔራዊ ባንክ መመሪያዎች",
+    govOversightTag: "የአመራር ቁጥጥር",
     docAuditorLabel: "ያዘጋጀው / ኦዲት ያደረገው፡",
     docPagesLabel: "ገፆች",
-    docDownloadBtn: "ፒዲኤፍ አውርድ (PDF)",
+    docDownloadBtn: "የማጠቃለያ PDF አውርድ",
     docPreviewBtn: "ማጠቃለያውን ተመልከት",
+    docEmptySearch: "ከፍለጋዎ ጋር የሚዛመድ ድርጅታዊ ሰነድ አልተገኘም።",
     leadershipTitle: "የዲሬክተሮች ቦርድ እና ከፍተኛ የስራ አመራር",
     leadershipSubtitle: "በኢኮኖሚክስ፣ በባንኪንግ እና በማይክሮፋይናንስ ዘርፍ የካበተ ልምድ ባላቸው የኢትዮጵያ ባለሙያዎች የሚመራ።",
     leadershipCredentials: "የትምህርት ደረጃ እና የስራ ልምድ",
 
     // Document Preview Modal
     docModalTitle: "የሰነድ ይዘት አጭር መግለጫ",
-    docModalDownload: "ሙሉውን ይፋዊ ፒዲኤፍ አውርድ",
+    docSummaryHeading: "ዋና ማጠቃለያ",
+    docIssuingBodyLabel: "አዘጋጅ አካል፡",
+    docComplianceLabel: "የተገዢነት ሁኔታ፡",
+    docComplianceValue: "በብሔራዊ ባንክ መመሪያዎች የተረጋገጠ",
+    docModalDownload: "ይፋዊ የማጠቃለያ PDF አውርድ",
     docModalClose: "ዝጋ",
 
     // News & Impact Section
@@ -322,6 +386,8 @@ export const I18N_DICT = {
     newsSubtitle: "የኢትዮ ማይክሮክሬዲት በገጠርና በከተሞች የህብረተሰቡን ህይወት እንዴት እየለወጠ እንደሆነ ይመልከቱ።",
     readArticleBtn: "ሙሉውን ዜና አንብብ",
     shareArticleBtn: "አጋራ",
+    newsPublishedLabel: "የታተመበት ቀን፡",
+    newsCloseBtn: "ዜናውን ዝጋ",
 
     // Application Modal
     appModalTitle: "የዲጂታል ማይክሮክሬዲት ማመልከቻ",
@@ -376,6 +442,12 @@ export const I18N_DICT = {
     contactSectionTag: "ያግኙን",
     contactTitle: "ከፋይናንስ አማካሪ ቡድናችን ጋር ይገናኙ",
     contactSubtitle: "ስለ ብድር አይነቶች፣ ስለ ባለአክሲዮኖች ግንኙነት ወይም ስለ ቅርንጫፎቻችን ጥያቄ አለዎት? የቦሌ ቡልቡላ ቡድናችን ዝግጁ ነው።",
+    contactHqLabel: "ዋና መስሪያ ቤት",
+    contactHqAddr: "ሬፌንቲ ህንፃ 2ኛ ፎቅ፣ ቦሌ ቡልቡላ፣ አዲስ አበባ፣ ኢትዮጵያ",
+    contactDirectLabel: "ቀጥታ መስመር",
+    contactCreditDeskLabel: "የብድር ክፍል",
+    contactHoursLabel: "የስራ ሰዓት",
+    contactHoursValue: "ሰኞ - አርብ፡ 2፡00 - 11፡00 | ቅዳሜ፡ 2፡30 - 6፡30",
     contactFormTitle: "መልዕክት ይላኩልን",
     contactName: "ሙሉ ስም *",
     contactEmail: "ኢሜይል አድራሻ *",
@@ -419,14 +491,24 @@ export const I18N_DICT = {
     trackModalTitle: "የብድር ማመልከቻዎን ሁኔታ ይከታተሉ",
     trackModalSubtitle: "የማመልከቻ መለያ ቁጥርዎን (ምሳሌ፡ EMC-2025-0841) በማስገባት የቅርብ ጊዜውን ሁኔታ ይመልከቱ።",
     trackBtnCheck: "ሁኔታውን አረጋግጥ",
+    trackSamplesLabel: "የናሙና መለያ ቁጥር ይሞክሩ፡",
+    trackCloseBtn: "ዝጋ",
 
     // Footer
     footerAbout: "ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ የፋይናንስ ተጠቃሚነትን፣ የህብረተሰቡን የስራ ፈጠራ እና የኢኮኖሚ ዕድገት ለማፋጠን የሚሰራ ቀዳሚ የኢትዮጵያ ማይክሮፋይናንስ ተቋም ነው።",
+    footerRegulatedPill: "በኢትዮጵያ ብሔራዊ ባንክ የሚተዳደር",
     footerLinksTitle: "ፈጣን ማውጫ",
     footerLegalTitle: "ህጋዊ መግለጫዎች እና አስተዳደር",
+    footerLinkFin2025: "የ2017 ዓ.ም የተመረመረ የኦዲት ሪፖርት",
+    footerLinkCharter: "ድርጅታዊ አስተዳደር ቻርተር",
+    footerLinkImpact: "የማህበራዊ እና የሴቶች ተፅእኖ ሪፖርት",
+    footerLinkNbe: "የብሔራዊ ባንክ መመሪያዎች ተገዢነት",
+    footerLinkBoard: "የቦርድ እና አመራር መገለጫዎች",
     footerContactTitle: "የዋና መስሪያ ቤት አድራሻ",
+    footerApplyBtn: "የኦንላይን ብድር ማመልከቻ",
     footerNbeNotice: "በኢትዮጵያ ብሔራዊ ባንክ በማይክሮፋይናንስ አዋጅ ቁጥር 626/2001 መሰረት ፈቃድ የተሰጠው እና የሚተዳደር። ሁሉም የብድር አገልግሎቶች በመመሪያው መሰረት ይሰጣሉ።",
-    footerCopyright: "© 2026 ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ. መብቱ በህግ የተጠበቀ ነው።"
+    footerCopyright: "© 2026 ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ. መብቱ በህግ የተጠበቀ ነው።",
+    footerSecurityLine: "ደህንነቱ የተጠበቀ HTTPS / TLS 1.3 | ቦሌ ቡልቡላ፣ አዲስ አበባ"
   }
 };
 
