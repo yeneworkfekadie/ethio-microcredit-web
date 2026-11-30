@@ -33,6 +33,9 @@
         </span>
       </div>
       <div class="notice-right">
+        <button type="button" class="top-track-btn trigger-track-modal" data-i18n="navTrackApp">
+          🔍 Track Application
+        </button>
         <span>
           <strong data-i18n="hotlineLabel">Direct Hotline:</strong> 
           <a href="tel:8920" class="text-amber-400 font-bold hover:underline">8920</a> / +251 11 667 8920
@@ -57,7 +60,7 @@
       </a>
 
       <nav class="main-nav" aria-label="Primary Navigation">
-        <a href="#home" class="nav-link" data-i18n="navHome">Home</a>
+        <a href="#home" class="nav-link active" data-i18n="navHome">Home</a>
         <a href="#calculator" class="nav-link" data-i18n="navCalculator">Loan Calculator</a>
         <a href="#products" class="nav-link" data-i18n="navProducts">Loan Products</a>
         <a href="#governance" class="nav-link" data-i18n="navGovernance">Investor & Governance</a>
@@ -66,18 +69,18 @@
         <a href="#contact" class="nav-link" data-i18n="navContact">Contact Us</a>
       </nav>
 
-            <div class="nav-actions">
-        <button id="archBtn" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; border-color: rgba(255,255,255,0.3); color: #ffffff;" title="System Architecture & Edge Specs">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px; vertical-align: middle;"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+      <div class="nav-actions">
+        <button id="archBtn" type="button" class="btn btn-header-ghost nav-desktop-only" title="System Architecture & Edge Specs">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
           Architecture
         </button>
-        <button id="staffPortalNavBtn" class="btn btn-outline-sm" data-i18n="navStaffPortal">
+        <button id="staffPortalNavBtn" type="button" class="btn btn-outline-sm nav-desktop-only" data-i18n="navStaffPortal">
           🔐 Staff Portal
         </button>
-        <button class="btn btn-gold btn-sm trigger-apply-modal" data-i18n="navApplyBtn">
+        <button type="button" class="btn btn-gold btn-sm trigger-apply-modal" data-i18n="navApplyBtn">
           ⚡ Apply for Credit
         </button>
-        <button id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Open mobile menu">
+        <button id="mobileMenuBtn" type="button" class="mobile-menu-btn" aria-label="Open mobile menu">
           ☰
         </button>
       </div>
@@ -107,7 +110,16 @@
       <a href="#contact" class="drawer-link" data-i18n="navContact">Contact Us</a>
     </div>
     <div style="margin-top: 2rem; display: flex; flex-direction: column; gap: 0.75rem;">
-      <button class="btn btn-gold w-full trigger-apply-modal" data-i18n="navApplyBtn">
+      <button type="button" class="btn btn-outline-sm w-full trigger-track-modal" data-i18n="navTrackApp">
+        🔍 Track Application
+      </button>
+      <button id="mobileStaffPortalBtn" type="button" class="btn btn-outline-sm w-full" data-i18n="navStaffPortal">
+        🔐 Staff Portal
+      </button>
+      <button id="mobileArchBtn" type="button" class="btn btn-outline-sm w-full">
+        🛡️ Architecture
+      </button>
+      <button type="button" class="btn btn-gold w-full trigger-apply-modal" data-i18n="navApplyBtn">
         ⚡ Apply for Credit
       </button>
     </div>
@@ -277,6 +289,12 @@
                 <div class="slider-limits">
                   <span id="calcMinAmountLabel">ETB 50,000</span>
                   <span id="calcMaxAmountLabel">ETB 2,000,000</span>
+                </div>
+                <div class="calc-presets-row" role="group" aria-label="Quick amount presets">
+                  <button type="button" class="calc-preset-btn" data-amount="50000">ETB 50K</button>
+                  <button type="button" class="calc-preset-btn" data-amount="150000">ETB 150K</button>
+                  <button type="button" class="calc-preset-btn" data-amount="500000">ETB 500K</button>
+                  <button type="button" class="calc-preset-btn" data-amount="1000000">ETB 1M</button>
                 </div>
               </div>
             </div>
@@ -603,8 +621,11 @@
           <p class="text-sm text-slate-400 mb-3">
             <strong>Email:</strong> abigya.mesfin@ethiomicrocredit.com
           </p>
-          <button class="btn btn-outline-white btn-sm trigger-apply-modal w-full">
+          <button class="btn btn-outline-white btn-sm trigger-apply-modal w-full mb-2">
             ⚡ Online Loan Application
+          </button>
+          <button type="button" class="btn btn-outline-white btn-sm trigger-track-modal w-full" data-i18n="navTrackApp">
+            🔍 Track Application
           </button>
         </div>
       </div>
@@ -694,9 +715,14 @@
             A credit officer from your selected branch will contact you within 24 to 48 hours for document verification.
           </p>
 
-          <button id="appSuccessReturnBtn" class="btn btn-primary" data-i18n="btnCloseAppModal">
-            Return to Homepage
-          </button>
+          <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+            <button id="appSuccessTrackBtn" type="button" class="btn btn-outline-sm" data-i18n="navTrackApp">
+              🔍 Track Application
+            </button>
+            <button id="appSuccessReturnBtn" class="btn btn-primary" data-i18n="btnCloseAppModal">
+              Return to Homepage
+            </button>
+          </div>
         </div>
 
         <!-- Form Wizard State -->
@@ -1046,18 +1072,86 @@
           <p id="detailPurpose" class="text-slate-800"></p>
         </div>
 
-        <div class="flex justify-between text-xs text-slate-500">
+        <div class="flex justify-between text-xs text-slate-500 mb-4">
           <span>Assigned Officer: <strong id="detailOfficer" class="text-slate-700"></strong></span>
           <span>Submitted: <strong id="detailDate" class="text-slate-700"></strong></span>
         </div>
+
+        <div style="background: var(--slate-50); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--slate-200); display: grid; gap: 0.75rem;">
+          <div class="form-group">
+            <label for="detailStatusSelect" class="form-label" style="font-size: 0.8rem;">Update Application Status</label>
+            <select id="detailStatusSelect" class="form-select" style="padding: 0.55rem 0.75rem;">
+              <option value="Under Review">Under Review</option>
+              <option value="Pending Inspection">Pending Inspection</option>
+              <option value="Docs Required">Docs Required</option>
+              <option value="Approved">Approved</option>
+              <option value="Disbursed">Disbursed</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="detailNotesInput" class="form-label" style="font-size: 0.8rem;">Underwriter Notes / Conditions</label>
+            <textarea id="detailNotesInput" class="form-textarea" style="min-height: 70px; padding: 0.55rem 0.75rem;" placeholder="Add site inspection notes, required documents, or approval conditions..."></textarea>
+          </div>
+        </div>
       </div>
 
-      <div class="modal-footer">
+      <div class="modal-footer" style="flex-wrap: wrap; gap: 0.5rem;">
         <button id="staffActionRejectBtn" class="btn btn-outline-sm" data-i18n="staffBtnReject">
           ⚠️ Request Additional Docs
         </button>
-        <button id="staffActionApproveBtn" class="btn btn-primary-sm" data-i18n="staffBtnApprove">
+        <button id="staffActionApproveBtn" class="btn btn-outline-sm" data-i18n="staffBtnApprove">
           ✓ Approve for Inspection
+        </button>
+        <button id="staffSaveReviewBtn" class="btn btn-primary-sm" data-i18n="staffBtnSave">
+          💾 Save Review
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 6: TRACK LOAN APPLICATION STATUS
+       ========================================================================= -->
+  <div id="trackModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="trackModalHeading">
+    <div class="modal-container" style="max-width: 580px;">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <h3 id="trackModalHeading" data-i18n="trackModalTitle">Track Your Loan Application</h3>
+          <p data-i18n="trackModalSubtitle">Enter your reference code (e.g. EMC-2025-0841) to view real-time underwriting status.</p>
+        </div>
+        <button id="closeTrackModalBtn" class="modal-close-btn" aria-label="Close Tracker">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <form id="trackAppForm" style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+          <input
+            type="text"
+            id="trackRefInput"
+            class="form-input"
+            style="flex: 1; min-width: 210px; font-family: monospace; text-transform: uppercase;"
+            placeholder="EMC-2025-0841"
+            aria-label="Application Reference Code"
+            required
+          >
+          <button id="trackSearchBtn" type="submit" class="btn btn-primary" style="padding: 0.75rem 1.25rem;" data-i18n="trackBtnCheck">
+            Check Status
+          </button>
+        </form>
+
+        <div class="track-samples-row">
+          <span>Try sample code:</span>
+          <button type="button" class="track-sample-chip" data-ref="EMC-2025-0841">EMC-2025-0841</button>
+          <button type="button" class="track-sample-chip" data-ref="EMC-2025-0842">EMC-2025-0842</button>
+          <button type="button" class="track-sample-chip" data-ref="EMC-2025-0844">EMC-2025-0844</button>
+        </div>
+
+        <div id="trackResultContainer"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="closeTrackModalFooterBtn" type="button" class="btn btn-outline-sm">
+          Close
         </button>
       </div>
     </div>

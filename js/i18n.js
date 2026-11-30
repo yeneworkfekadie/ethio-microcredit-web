@@ -199,7 +199,12 @@ export const I18N_DICT = {
     staffReviewModalTitle: "Lead Review & Underwriting Details",
     staffBtnApprove: "Approve for Inspection",
     staffBtnReject: "Request Additional Docs",
+    staffBtnSave: "Save Review",
     staffBtnClose: "Close Dashboard",
+    navTrackApp: "Track Application",
+    trackModalTitle: "Track Your Loan Application",
+    trackModalSubtitle: "Enter your reference code (e.g. EMC-2025-0841) to view real-time underwriting status.",
+    trackBtnCheck: "Check Status",
 
     // Footer
     footerAbout: "Ethio Microcredit Providers S.C is a premier Ethiopian microfinance institution dedicated to fostering financial inclusion, grassroots entrepreneurship, and sustainable community wealth.",
@@ -408,7 +413,12 @@ export const I18N_DICT = {
     staffReviewModalTitle: "የአመልካች ዝርዝር መረጃ",
     staffBtnApprove: "ለሰነድ ማጣራት አጽድቅ",
     staffBtnReject: "ተጨማሪ ሰነድ ጠይቅ",
+    staffBtnSave: "ግምገማውን አስቀምጥ",
     staffBtnClose: "ዳሽቦርዱን ዝጋ",
+    navTrackApp: "የብድር ሁኔታ ይከታተሉ",
+    trackModalTitle: "የብድር ማመልከቻዎን ሁኔታ ይከታተሉ",
+    trackModalSubtitle: "የማመልከቻ መለያ ቁጥርዎን (ምሳሌ፡ EMC-2025-0841) በማስገባት የቅርብ ጊዜውን ሁኔታ ይመልከቱ።",
+    trackBtnCheck: "ሁኔታውን አረጋግጥ",
 
     // Footer
     footerAbout: "ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ የፋይናንስ ተጠቃሚነትን፣ የህብረተሰቡን የስራ ፈጠራ እና የኢኮኖሚ ዕድገት ለማፋጠን የሚሰራ ቀዳሚ የኢትዮጵያ ማይክሮፋይናንስ ተቋም ነው።",
@@ -420,12 +430,22 @@ export const I18N_DICT = {
   }
 };
 
+export const LANG_STORAGE_KEY = "ethio_microcredit_lang";
+
 export let currentLanguage = "en";
 
-export function setLanguage(lang) {
+export function setLanguage(lang, { persist = true } = {}) {
   if (!I18N_DICT[lang]) return;
   currentLanguage = lang;
   document.documentElement.lang = lang;
+
+  if (persist) {
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
   
   // Update all elements with data-i18n attribute
   document.querySelectorAll("[data-i18n]").forEach(el => {
@@ -458,4 +478,17 @@ export function setLanguage(lang) {
 
 export function t(key) {
   return (I18N_DICT[currentLanguage] && I18N_DICT[currentLanguage][key]) || key;
+}
+
+export function initLanguage() {
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved && I18N_DICT[saved] && saved !== currentLanguage) {
+      setLanguage(saved, { persist: false });
+      return saved;
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+  return currentLanguage;
 }

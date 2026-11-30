@@ -65,6 +65,7 @@ export class LoanCalculator {
       amountSlider.addEventListener("input", (e) => {
         this.amount = parseFloat(e.target.value);
         amountInput.value = this.formatNumber(this.amount);
+        this.syncSliderVisuals();
         this.calculate();
       });
 
@@ -75,14 +76,29 @@ export class LoanCalculator {
         this.amount = val;
         amountSlider.value = val;
         amountInput.value = this.formatNumber(val);
+        this.syncSliderVisuals();
         this.calculate();
       });
     }
+
+    document.querySelectorAll(".calc-preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const presetVal = parseFloat(btn.getAttribute("data-amount"));
+        if (isNaN(presetVal)) return;
+        const clamped = Math.max(this.currentProduct.minAmount, Math.min(this.currentProduct.maxAmount, presetVal));
+        this.amount = clamped;
+        if (amountSlider) amountSlider.value = clamped;
+        if (amountInput) amountInput.value = this.formatNumber(clamped);
+        this.syncSliderVisuals();
+        this.calculate();
+      });
+    });
 
     if (termSlider && termInput) {
       termSlider.addEventListener("input", (e) => {
         this.term = parseInt(e.target.value, 10);
         termInput.value = this.term;
+        this.syncSliderVisuals();
         this.calculate();
       });
 
@@ -93,6 +109,7 @@ export class LoanCalculator {
         this.term = val;
         termSlider.value = val;
         termInput.value = val;
+        this.syncSliderVisuals();
         this.calculate();
       });
     }
@@ -163,6 +180,33 @@ export class LoanCalculator {
     if (maxAmountLabel) maxAmountLabel.textContent = `ETB ${this.formatNumber(this.currentProduct.maxAmount)}`;
     if (minTermLabel) minTermLabel.textContent = `${this.currentProduct.minTerm} ${t("calcMonthsUnit")}`;
     if (maxTermLabel) maxTermLabel.textContent = `${this.currentProduct.maxTerm} ${t("calcMonthsUnit")}`;
+    this.syncSliderVisuals();
+  }
+
+  syncSliderVisuals() {
+    const amountSlider = document.getElementById("calcAmountSlider");
+    const termSlider = document.getElementById("calcTermSlider");
+
+    if (amountSlider) {
+      const min = parseFloat(amountSlider.min) || 0;
+      const max = parseFloat(amountSlider.max) || 100;
+      const pct = max > min ? ((this.amount - min) / (max - min)) * 100 : 0;
+      amountSlider.style.setProperty("--slider-pct", `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+    }
+
+    if (termSlider) {
+      const min = parseFloat(termSlider.min) || 1;
+      const max = parseFloat(termSlider.max) || 36;
+      const pct = max > min ? ((this.term - min) / (max - min)) * 100 : 0;
+      termSlider.style.setProperty("--slider-pct", `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+    }
+
+    document.querySelectorAll(".calc-preset-btn").forEach(btn => {
+      const val = parseFloat(btn.getAttribute("data-amount"));
+      const inRange = val >= this.currentProduct.minAmount && val <= this.currentProduct.maxAmount;
+      btn.disabled = !inRange;
+      btn.classList.toggle("active", inRange && Math.round(this.amount) === Math.round(val));
+    });
   }
 
   calculate() {

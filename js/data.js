@@ -404,7 +404,15 @@ Speaking at the stakeholder symposium in Bole Bulbula, Managing Director Abigya 
 Key achievements highlighted include:
 • Over 54% of credit allocation dedicated directly to female entrepreneurs.
 • Maintenance of Non-Performing Loan (NPL) ratios below 1.4%, well below the industry regulatory cap.
-• Expansion of mobile repayment integrations with telebirr and major Ethiopian commercial banks.`
+• Expansion of mobile repayment integrations with telebirr and major Ethiopian commercial banks.`,
+      contentAm: `አዲስ አበባ፣ ኢትዮጵያ — ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ በመላው ኢትዮጵያ ያሰራጨው አጠቃላይ የብድር መጠን ከ850 ሚሊዮን ብር በላይ መድረሱን ዛሬ በይፋ አስታውቋል።
+
+በቦሌ ቡልቡላ በተካሄደው የባለድርሻ አካላት መድረክ ላይ ዋና ስራ አስኪያጅ አቢጊያ መስፍን እንዳሉት፤ "ዋና ተልዕኳችን ለታታሪ ኢትዮጵያውያን የፋይናንስ ተደራሽነትን ማስፋት ነው። የምንሰጠው እያንዳንዱ ብድር በሱቆች ውስጥ ወደ ንግድ ዕቃ፣ በአርሶ አደሮች ማሳ ላይ ደግሞ ወደ መስኖ ፓምፕና ምርታማነት ይቀየራል።"
+
+ከተመዘገቡት ዋና ዋና ስኬቶች መካከል፡-
+• ከጠቅላላው ብድር ከ54% በላይ በቀጥታ ለሴት ስራ ፈጣሪዎች መሰጠቱ፣
+• ያልተመለሰ ብድር ምጣኔ (NPL) ከ1.4% በታች መሆኑ፣
+• ከቴሌብር እና ከዋና ዋና የኢትዮጵያ ንግድ ባንኮች ጋር የተቀናጀ የሞባይል ክፍያ አገልግሎት መዘርጋቱ ይጠቀሳሉ።`
     },
     {
       id: "news-2",
@@ -421,7 +429,10 @@ Key achievements highlighted include:
       summaryAm: "ከተረጋገጡ የንፁህ ኢነርጂ አቅራቢዎች ጋር በመተባበር ለፀሐይ ብርሃን መብራቶችና ለመስኖ ፓምፖች የሚሆን አመቺ የብድር አቅርቦት ይፋ ተደረገ።",
       contentEn: `In response to climate adaptation needs among Ethiopian smallholders, Ethio Microcredit has officially launched its Green Energy & Clean Tech Credit facility.
 
-Smallholder farmers in Oromia, Sidama, and Amhara regions can now acquire certified solar irrigation pumps with up to 30 months repayment and seasonal installment matching.`
+Smallholder farmers in Oromia, Sidama, and Amhara regions can now acquire certified solar irrigation pumps with up to 30 months repayment and seasonal installment matching.`,
+      contentAm: `የኢትዮጵያ አርሶ አደሮችን የአየር ንብረት ለውጥ መቋቋም አቅም ለማጠናከር ኢትዮ ማይክሮክሬዲት የንፁህ ኢነርጂ እና ቴክኖሎጂ ብድርን በይፋ ጀምሯል።
+
+በኦሮሚያ፣ በሲዳማ እና በአማራ ክልሎች የሚገኙ አርሶ አደሮች በተመጣጣኝ ወለድ እስከ 30 ወራት በሚደርስ የመክፈያ ጊዜ የተረጋገጡ የፀሐይ ኃይል መስኖ ፓምፖችን ማግኘት ይችላሉ።`
     },
     {
       id: "news-3",
@@ -438,7 +449,10 @@ Smallholder farmers in Oromia, Sidama, and Amhara regions can now acquire certif
       summaryAm: "በሬፌንቲ ህንፃ የተከፈተው ዘመናዊ ማዕከል የብድር ባለሙያዎች በዲጂታል ታብሌት በመታገዝ ብድርን በ48 ሰዓታት ውስጥ እንዲያፀድቁ ያስችላቸዋል።",
       contentEn: `Ethio Microcredit has unveiled its modernized service center at Refenti Building 2nd Floor, Bole Bulbula, Addis Ababa.
 
-The expanded headquarters features an integrated client advisory desk, instant digital loan intake processing, and direct investor briefing suites.`
+The expanded headquarters features an integrated client advisory desk, instant digital loan intake processing, and direct investor briefing suites.`,
+      contentAm: `ኢትዮ ማይክሮክሬዲት በአዲስ አበባ ቦሌ ቡልቡላ ሬፌንቲ ህንፃ 2ኛ ፎቅ ላይ ያለውን ዘመናዊ የደንበኞች አገልግሎት ማዕከል መርቆ ከፍቷል።
+
+የተስፋፋው ዋና መስሪያ ቤት የተቀናጀ የብድር ምክር አገልግሎት፣ ፈጣን የዲጂታል ማመልከቻ መቀበያ እና የባለሀብቶች መረጃ ማዕከልን ያካትታል።`
     }
   ],
 

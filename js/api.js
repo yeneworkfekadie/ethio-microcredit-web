@@ -45,6 +45,11 @@ export async function fetchLoanApplications(filters = {}) {
   return res.data || [];
 }
 
+export async function fetchLoanApplicationByRef(refId) {
+  const res = await apiRequest(`/api/v1/loan-applications/${encodeURIComponent(refId.trim())}`);
+  return res.data || null;
+}
+
 export async function createLoanApplication(application) {
   return apiRequest('/api/v1/loan-applications', {
     method: 'POST',

@@ -3,13 +3,22 @@ import { DIGAF_DATA } from "./data.js";
 import { currentLanguage } from "./i18n.js";
 import { fetchLoanApplications, patchLoanApplicationStatus } from "./api.js";
 
-function escapeHtml(value) {
+export function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+export function getStatusBadgeHTML(status) {
+  let cls = "status-pending";
+  if (status === "Approved") cls = "status-approved";
+  if (status === "Disbursed") cls = "status-disbursed";
+  if (status === "Docs Required") cls = "status-docs";
+  if (status === "Rejected") cls = "status-rejected";
+  return `<span class="status-pill ${cls}">${escapeHtml(status)}</span>`;
 }
 
 export class StaffPortalManager {
@@ -90,6 +99,7 @@ export class StaffPortalManager {
     const closeDetailBtn = document.getElementById("closeLeadDetailModalBtn");
     const approveBtn = document.getElementById("staffActionApproveBtn");
     const rejectBtn = document.getElementById("staffActionRejectBtn");
+    const saveReviewBtn = document.getElementById("staffSaveReviewBtn");
 
     if (portalBtn) {
       portalBtn.addEventListener("click", () => this.openPortal());
@@ -130,9 +140,11 @@ export class StaffPortalManager {
     if (approveBtn) {
       approveBtn.addEventListener("click", async () => {
         if (!this.selectedApp) return;
+        const notes = document.getElementById("detailNotesInput")?.value.trim() || "";
         await this.handleStatusAction(
           "Approved",
-          "Application approved for on-site credit assessment & document verification."
+          "Application approved for on-site credit assessment & document verification.",
+          notes
         );
       });
     }
@@ -140,22 +152,39 @@ export class StaffPortalManager {
     if (rejectBtn) {
       rejectBtn.addEventListener("click", async () => {
         if (!this.selectedApp) return;
+        const notes = document.getElementById("detailNotesInput")?.value.trim() || "";
         await this.handleStatusAction(
           "Docs Required",
-          "Requested supplemental collateral/income documents from applicant."
+          "Requested supplemental collateral/income documents from applicant.",
+          notes
+        );
+      });
+    }
+
+    if (saveReviewBtn) {
+      saveReviewBtn.addEventListener("click", async () => {
+        if (!this.selectedApp) return;
+        const selectedStatus = document.getElementById("detailStatusSelect")?.value || this.selectedApp.status;
+        const notes = document.getElementById("detailNotesInput")?.value.trim() || "";
+        await this.handleStatusAction(
+          selectedStatus,
+          `Application ${this.selectedApp.refId} updated to "${selectedStatus}".`,
+          notes
         );
       });
     }
   }
 
-  async handleStatusAction(newStatus, successMessage) {
+  async handleStatusAction(newStatus, successMessage, notes = "") {
     const approveBtn = document.getElementById("staffActionApproveBtn");
     const rejectBtn = document.getElementById("staffActionRejectBtn");
+    const saveReviewBtn = document.getElementById("staffSaveReviewBtn");
     if (approveBtn) approveBtn.disabled = true;
     if (rejectBtn) rejectBtn.disabled = true;
+    if (saveReviewBtn) saveReviewBtn.disabled = true;
 
     try {
-      const result = await this.updateAppStatus(this.selectedApp.refId, newStatus);
+      const result = await this.updateAppStatus(this.selectedApp.refId, newStatus, notes);
       this.closeDetailModal();
       this.showToast(
         result.persisted
@@ -167,6 +196,7 @@ export class StaffPortalManager {
     } finally {
       if (approveBtn) approveBtn.disabled = false;
       if (rejectBtn) rejectBtn.disabled = false;
+      if (saveReviewBtn) saveReviewBtn.disabled = false;
     }
   }
 
@@ -200,9 +230,9 @@ export class StaffPortalManager {
     this.renderTable();
   }
 
-  async updateAppStatus(refId, newStatus) {
+  async updateAppStatus(refId, newStatus, notes = "") {
     try {
-      const response = await patchLoanApplicationStatus(refId, newStatus);
+      const response = await patchLoanApplicationStatus(refId, newStatus, notes);
       const updatedApp = response?.data;
       const idx = this.applications.findIndex(a => a.refId === refId);
       if (updatedApp) {
@@ -210,6 +240,7 @@ export class StaffPortalManager {
         else this.applications.unshift(updatedApp);
       } else if (idx >= 0) {
         this.applications[idx].status = newStatus;
+        this.applications[idx].underwriterNotes = notes;
       }
       this.isLiveDb = true;
       this.setDbBadge("live", "Live PostgreSQL");
@@ -221,6 +252,7 @@ export class StaffPortalManager {
         const app = this.applications.find(a => a.refId === refId);
         if (app) {
           app.status = newStatus;
+          app.underwriterNotes = notes;
           this.renderStats();
           this.renderTable();
         }
@@ -281,7 +313,7 @@ export class StaffPortalManager {
 
     filtered.forEach(app => {
       const tr = document.createElement("tr");
-      const statusBadge = this.getStatusBadgeHTML(app.status);
+      const statusBadge = getStatusBadgeHTML(app.status);
       const prodName = currentLanguage === "am" ? (app.productNameAm || app.productNameEn) : app.productNameEn;
 
       tr.innerHTML = `
@@ -310,14 +342,6 @@ export class StaffPortalManager {
     });
   }
 
-  getStatusBadgeHTML(status) {
-    let cls = "status-pending";
-    if (status === "Approved") cls = "status-approved";
-    if (status === "Disbursed") cls = "status-disbursed";
-    if (status === "Docs Required") cls = "status-docs";
-    return `<span class="status-pill ${cls}">${status}</span>`;
-  }
-
   openDetailModal(app) {
     this.selectedApp = app;
     const modal = document.getElementById("leadDetailModal");
@@ -340,7 +364,13 @@ export class StaffPortalManager {
     document.getElementById("detailDate").textContent = app.submissionDate || "Just now";
 
     const statusEl = document.getElementById("detailStatus");
-    if (statusEl) statusEl.innerHTML = this.getStatusBadgeHTML(app.status);
+    if (statusEl) statusEl.innerHTML = getStatusBadgeHTML(app.status);
+
+    const statusSelect = document.getElementById("detailStatusSelect");
+    if (statusSelect) statusSelect.value = app.status || "Under Review";
+
+    const notesInput = document.getElementById("detailNotesInput");
+    if (notesInput) notesInput.value = app.underwriterNotes || "";
 
     modal.classList.add("active");
   }

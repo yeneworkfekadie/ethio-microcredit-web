@@ -1,9 +1,9 @@
 // DIGAF Microcredit Providers S.C - Core Application Engine
 import { DIGAF_DATA } from "./data.js";
-import { currentLanguage, setLanguage, t } from "./i18n.js";
+import { currentLanguage, initLanguage, setLanguage, t } from "./i18n.js";
 import { LoanCalculator } from "./calculator.js";
-import { StaffPortalManager } from "./admin.js";
-import { createLoanApplication, submitContactInquiry } from "./api.js";
+import { StaffPortalManager, escapeHtml, getStatusBadgeHTML } from "./admin.js";
+import { createLoanApplication, fetchLoanApplicationByRef, submitContactInquiry } from "./api.js";
 
 class AppManager {
   constructor() {
@@ -15,6 +15,7 @@ class AppManager {
   }
 
   init() {
+    initLanguage();
     this.bindNavigation();
     this.renderProducts();
     this.renderLeadership();
@@ -22,6 +23,7 @@ class AppManager {
     this.renderNews();
     this.renderBranches();
     this.bindApplicationWizard();
+    this.bindTrackModal();
     this.bindContactForm();
     this.bindDocPreviewModal();
     this.bindNewsModal();
@@ -46,6 +48,13 @@ class AppManager {
     const closeDrawerBtn = document.getElementById("closeDrawerBtn");
     const navLinks = document.querySelectorAll(".nav-link, .drawer-link");
 
+    const closeDrawer = () => {
+      if (mobileDrawer) {
+        mobileDrawer.classList.remove("active");
+        document.body.classList.remove("modal-open");
+      }
+    };
+
     if (mobileMenuBtn && mobileDrawer) {
       mobileMenuBtn.addEventListener("click", () => {
         mobileDrawer.classList.add("active");
@@ -53,21 +62,53 @@ class AppManager {
       });
     }
 
-    if (closeDrawerBtn && mobileDrawer) {
-      closeDrawerBtn.addEventListener("click", () => {
-        mobileDrawer.classList.remove("active");
-        document.body.classList.remove("modal-open");
-      });
+    if (closeDrawerBtn) {
+      closeDrawerBtn.addEventListener("click", closeDrawer);
     }
 
     navLinks.forEach(link => {
-      link.addEventListener("click", () => {
-        if (mobileDrawer) {
-          mobileDrawer.classList.remove("active");
-          document.body.classList.remove("modal-open");
+      link.addEventListener("click", closeDrawer);
+    });
+
+    // Mobile drawer action shortcuts
+    const mobileStaffBtn = document.getElementById("mobileStaffPortalBtn");
+    if (mobileStaffBtn) {
+      mobileStaffBtn.addEventListener("click", () => {
+        closeDrawer();
+        window.staffPortalManager?.openPortal();
+      });
+    }
+
+    const mobileArchBtn = document.getElementById("mobileArchBtn");
+    if (mobileArchBtn) {
+      mobileArchBtn.addEventListener("click", () => {
+        closeDrawer();
+        const modal = document.getElementById("archModal");
+        if (modal) {
+          modal.classList.add("active");
+          document.body.classList.add("modal-open");
         }
       });
-    });
+    }
+
+    // Active section scroll spy
+    const headerNavLinks = document.querySelectorAll(".main-nav .nav-link");
+    const sections = Array.from(headerNavLinks)
+      .map(link => document.querySelector(link.getAttribute("href")))
+      .filter(Boolean);
+
+    const updateActiveNav = () => {
+      const scrollPos = window.scrollY + 140;
+      let activeId = sections[0]?.id || "home";
+      for (const sec of sections) {
+        if (sec.offsetTop <= scrollPos) {
+          activeId = sec.id;
+        }
+      }
+      headerNavLinks.forEach(link => {
+        link.classList.toggle("active", link.getAttribute("href") === `#${activeId}`);
+      });
+    };
 
     // Language buttons
     document.querySelectorAll(".lang-btn").forEach(btn => {
@@ -77,20 +118,21 @@ class AppManager {
       });
     });
 
-    // Sticky Header Shadow
+    // Sticky Header Shadow + scroll spy
     const header = document.querySelector(".site-header");
     window.addEventListener("scroll", () => {
-      if (window.scrollY > 40) {
-        header.classList.add("scrolled");
-      } else {
-        header.classList.remove("scrolled");
+      if (header) {
+        header.classList.toggle("scrolled", window.scrollY > 40);
       }
-    });
+      updateActiveNav();
+    }, { passive: true });
+    updateActiveNav();
 
     // Top CTA & Nav Apply buttons
     document.querySelectorAll(".trigger-apply-modal").forEach(btn => {
       btn.addEventListener("click", (e) => {
         e.preventDefault();
+        closeDrawer();
         const prodId = btn.getAttribute("data-product-id") || "sme-business";
         this.openApplicationModalWithTerms({ productId: prodId });
       });
@@ -431,7 +473,8 @@ class AppManager {
     document.getElementById("newsModalTitle").textContent = title;
     document.getElementById("newsModalMeta").textContent = `${tag} | Published: ${date}`;
     document.getElementById("newsModalImg").src = item.image;
-    document.getElementById("newsModalContent").textContent = item.contentEn;
+    document.getElementById("newsModalContent").textContent =
+      currentLanguage === "am" ? (item.contentAm || item.contentEn) : item.contentEn;
 
     modal.classList.add("active");
     document.body.classList.add("modal-open");
@@ -667,8 +710,21 @@ class AppManager {
     if (modalBody) modalBody.scrollTop = 0;
   }
 
+  clearStepErrors(step) {
+    const stepEl = document.getElementById(`appStep${step}`);
+    if (!stepEl) return;
+    stepEl.querySelectorAll(".field-error-msg").forEach(el => el.remove());
+    stepEl.querySelectorAll(".input-error").forEach(el => el.classList.remove("input-error"));
+  }
+
   validateStep(step) {
-    let isValid = true;
+    this.clearStepErrors(step);
+    let firstInvalid = null;
+
+    const fail = (el, msg) => {
+      this.highlightInput(el, msg, !firstInvalid);
+      if (!firstInvalid) firstInvalid = el;
+    };
 
     if (step === 1) {
       const name = document.getElementById("appApplicantName");
@@ -676,49 +732,61 @@ class AppManager {
       const city = document.getElementById("appApplicantCity");
 
       if (!name || !name.value.trim()) {
-        this.highlightInput(name);
-        isValid = false;
+        fail(name, "Please enter your full legal name.");
       }
       if (!phone || !phone.value.trim() || phone.value.trim().length < 9) {
-        this.highlightInput(phone);
-        isValid = false;
+        fail(phone, "Enter a valid mobile phone number (at least 9 digits).");
       }
       if (!city || !city.value.trim()) {
-        this.highlightInput(city);
-        isValid = false;
+        fail(city, "Please enter your city or region.");
       }
     } else if (step === 2) {
       const amount = document.getElementById("appLoanAmountInput");
       const purpose = document.getElementById("appLoanPurposeInput");
 
       if (!amount || !amount.value || parseFloat(amount.value) <= 0) {
-        this.highlightInput(amount);
-        isValid = false;
+        fail(amount, "Enter a requested loan amount greater than 0.");
       }
       if (!purpose || !purpose.value.trim()) {
-        this.highlightInput(purpose);
-        isValid = false;
+        fail(purpose, "Briefly describe how the credit will be used.");
       }
     } else if (step === 3) {
       const income = document.getElementById("appMonthlyIncomeInput");
       if (!income || !income.value || parseFloat(income.value) <= 0) {
-        this.highlightInput(income);
-        isValid = false;
+        fail(income, "Enter your average monthly income or revenue.");
       }
     }
 
-    if (!isValid) {
-      this.showToast("Please fill in all mandatory fields highlighted in red.");
+    if (firstInvalid) {
+      this.showToast("Please review the highlighted field(s) before continuing.");
+      return false;
     }
 
-    return isValid;
+    return true;
   }
 
-  highlightInput(inputEl) {
+  highlightInput(inputEl, message = "", shouldFocus = true) {
     if (!inputEl) return;
     inputEl.classList.add("input-error");
-    inputEl.focus();
-    setTimeout(() => inputEl.classList.remove("input-error"), 3000);
+    if (shouldFocus) inputEl.focus();
+
+    const group = inputEl.closest(".form-group");
+    if (group && message) {
+      const existingMsg = group.querySelector(".field-error-msg");
+      if (existingMsg) existingMsg.remove();
+      const errSpan = document.createElement("span");
+      errSpan.className = "field-error-msg";
+      errSpan.textContent = message;
+      group.appendChild(errSpan);
+    }
+
+    const clearOnEdit = () => {
+      inputEl.classList.remove("input-error");
+      const errMsg = inputEl.closest(".form-group")?.querySelector(".field-error-msg");
+      if (errMsg) errMsg.remove();
+      inputEl.removeEventListener("input", clearOnEdit);
+    };
+    inputEl.addEventListener("input", clearOnEdit);
   }
 
   async submitApplication() {
@@ -937,6 +1005,167 @@ class AppManager {
     }
   }
 
+  bindTrackModal() {
+    const modal = document.getElementById("trackModal");
+    const closeBtn = document.getElementById("closeTrackModalBtn");
+    const closeFooterBtn = document.getElementById("closeTrackModalFooterBtn");
+    const form = document.getElementById("trackAppForm");
+    const refInput = document.getElementById("trackRefInput");
+    const successTrackBtn = document.getElementById("appSuccessTrackBtn");
+
+    const closeModal = () => {
+      if (!modal) return;
+      modal.classList.remove("active");
+      document.body.classList.remove("modal-open");
+    };
+
+    const openTracker = (prefillRef = "") => {
+      const mobileDrawer = document.getElementById("mobileDrawer");
+      if (mobileDrawer) mobileDrawer.classList.remove("active");
+      if (!modal) return;
+      const resultContainer = document.getElementById("trackResultContainer");
+      if (resultContainer) resultContainer.innerHTML = "";
+      if (refInput) {
+        refInput.value = prefillRef;
+      }
+      modal.classList.add("active");
+      document.body.classList.add("modal-open");
+      if (prefillRef) {
+        this.lookupApplication(prefillRef);
+      } else if (refInput) {
+        setTimeout(() => refInput.focus(), 80);
+      }
+    };
+
+    document.querySelectorAll(".trigger-track-modal").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        openTracker();
+      });
+    });
+
+    if (successTrackBtn) {
+      successTrackBtn.addEventListener("click", () => {
+        const code = document.getElementById("appGeneratedTrackingCode")?.textContent?.trim() || "";
+        this.closeApplicationModal();
+        openTracker(code);
+      });
+    }
+
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
+    if (closeFooterBtn) closeFooterBtn.addEventListener("click", closeModal);
+
+    document.querySelectorAll(".track-sample-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const code = chip.getAttribute("data-ref") || "";
+        if (refInput) refInput.value = code;
+        this.lookupApplication(code);
+      });
+    });
+
+    if (form) {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const code = refInput ? refInput.value.trim() : "";
+        if (code) this.lookupApplication(code);
+      });
+    }
+  }
+
+  async lookupApplication(refId) {
+    const container = document.getElementById("trackResultContainer");
+    const searchBtn = document.getElementById("trackSearchBtn");
+    if (!container) return;
+
+    const cleanRef = String(refId || "").trim().toUpperCase();
+    if (!cleanRef) return;
+
+    const originalText = searchBtn ? searchBtn.textContent : "";
+    if (searchBtn) {
+      searchBtn.disabled = true;
+      searchBtn.textContent = "Checking...";
+    }
+
+    let appRecord = null;
+    let sourceLabel = "Live PostgreSQL";
+    let notFound = false;
+
+    try {
+      appRecord = await fetchLoanApplicationByRef(cleanRef);
+    } catch (err) {
+      if (err?.status === 404) {
+        notFound = true;
+      } else if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
+        sourceLabel = "Preview Mode";
+        const localList = window.staffPortalManager?.applications || DIGAF_DATA.sampleApplications;
+        appRecord = localList.find(a => a.refId.toUpperCase() === cleanRef) || null;
+        if (!appRecord) notFound = true;
+      } else {
+        container.innerHTML = `<div class="track-result-card"><p class="text-sm text-slate-700">${escapeHtml(err.message || "Unable to look up reference ID.")}</p></div>`;
+        if (searchBtn) {
+          searchBtn.disabled = false;
+          searchBtn.textContent = originalText;
+        }
+        return;
+      }
+    } finally {
+      if (searchBtn) {
+        searchBtn.disabled = false;
+        searchBtn.textContent = originalText;
+      }
+    }
+
+    if (notFound || !appRecord) {
+      container.innerHTML = `
+        <div class="track-result-card">
+          <div class="font-bold text-slate-900 mb-1">No application found for <span class="font-mono">${escapeHtml(cleanRef)}</span></div>
+          <p class="text-xs text-slate-600">Double-check your reference code (e.g. EMC-2025-0841) or contact +251 11 667 8920 for assistance.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const prodName = currentLanguage === "am"
+      ? (appRecord.productNameAm || appRecord.productNameEn)
+      : appRecord.productNameEn;
+
+    container.innerHTML = `
+      <div class="track-result-card">
+        <div class="flex justify-between items-center mb-2" style="gap: 0.75rem; flex-wrap: wrap;">
+          <div>
+            <span class="font-mono font-bold text-emerald-800">${escapeHtml(appRecord.refId)}</span>
+            <span class="text-xs text-slate-500" style="margin-left: 0.4rem;">(${escapeHtml(sourceLabel)})</span>
+          </div>
+          ${getStatusBadgeHTML(appRecord.status)}
+        </div>
+        <div class="track-meta-grid">
+          <div>
+            <strong class="text-slate-500 block text-xs">Applicant</strong>
+            <span class="font-semibold text-slate-900">${escapeHtml(appRecord.applicantName)}</span>
+          </div>
+          <div>
+            <strong class="text-slate-500 block text-xs">Facility</strong>
+            <span class="font-semibold text-emerald-800">${escapeHtml(prodName)}</span>
+          </div>
+          <div>
+            <strong class="text-slate-500 block text-xs">Requested Amount & Tenor</strong>
+            <span class="font-bold text-slate-900">ETB ${new Intl.NumberFormat('en-US').format(appRecord.loanAmount)} (${escapeHtml(appRecord.termMonths)} mos)</span>
+          </div>
+          <div>
+            <strong class="text-slate-500 block text-xs">Assigned Officer</strong>
+            <span class="text-slate-700">${escapeHtml(appRecord.assignedOfficer || 'Pending Queue')}</span>
+          </div>
+        </div>
+        ${appRecord.underwriterNotes ? `
+          <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--slate-200); font-size: 0.82rem;">
+            <strong class="text-slate-500 block text-xs mb-1">Underwriter Notes</strong>
+            <p class="text-slate-700">${escapeHtml(appRecord.underwriterNotes)}</p>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
   bindGlobalModalShortcuts() {
     const syncBodyModalState = () => {
       const hasOpenModal = document.querySelector('.modal-overlay.active, .mobile-drawer.active');
@@ -972,6 +1201,8 @@ class AppManager {
   showToast(message) {
     const toast = document.createElement("div");
     toast.className = "digaf-toast";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
     toast.textContent = message;
     document.body.appendChild(toast);
     setTimeout(() => toast.classList.add("show"), 100);
