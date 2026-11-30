@@ -948,64 +948,174 @@
       </div>
 
       <div class="modal-body">
-        <!-- Lead Metrics Strip -->
-        <div class="staff-stats-strip">
-          <div class="staff-s-box">
-            <span class="label" data-i18n="staffTotalApps">Total Inbound Apps</span>
-            <span id="staffStatTotal" class="val">4</span>
-          </div>
-          <div class="staff-s-box">
-            <span class="label" data-i18n="staffPendingReview">Under Review</span>
-            <span id="staffStatReview" class="val" style="color: #b45309;">2</span>
-          </div>
-          <div class="staff-s-box">
-            <span class="label" data-i18n="staffApproved">Approved</span>
-            <span id="staffStatApproved" class="val" style="color: #166534;">2</span>
-          </div>
-          <div class="staff-s-box">
-            <span class="label" data-i18n="staffDisbursedVal">Disbursed Capital</span>
-            <span id="staffStatDisbursed" class="val" style="color: var(--primary-700);">ETB 260,000</span>
+        <!-- Staff Auth Gate (Shown when DB is live & user is signed out) -->
+        <div id="staffAuthPanel" style="display: none;">
+          <div class="staff-auth-card">
+            <h4 id="staffAuthHeading" class="text-2xl font-bold text-slate-900 mb-1" style="font-size: 1.25rem;">Staff Portal Sign In</h4>
+            <p id="staffAuthSubheading" class="text-xs text-slate-600 mb-4">Authorized Ethio Microcredit personnel only. Protected by encrypted session cookies &amp; NBE audit logging.</p>
+
+            <div id="staffAuthAlert" class="staff-auth-alert" style="display: none;"></div>
+
+            <!-- Standard Login Form -->
+            <form id="staffLoginForm" class="contact-form" style="gap: 1rem;">
+              <div class="form-group">
+                <label for="staffLoginEmail" class="form-label">Work Email *</label>
+                <input type="email" id="staffLoginEmail" class="form-input" placeholder="officer@ethiomicrocredit.com" autocomplete="username" required>
+              </div>
+              <div class="form-group">
+                <label for="staffLoginPassword" class="form-label">Password *</label>
+                <input type="password" id="staffLoginPassword" class="form-input" placeholder="Enter your password" autocomplete="current-password" required>
+              </div>
+              <button id="staffLoginBtn" type="submit" class="btn btn-primary w-full">
+                Sign In to Credit Operations
+              </button>
+            </form>
+
+            <!-- First-Time Administrator Setup Form (only active when staff_users table is empty) -->
+            <form id="staffSetupForm" class="contact-form" style="display: none; gap: 1rem;">
+              <div class="form-group">
+                <label for="staffSetupName" class="form-label">Administrator Full Name *</label>
+                <input type="text" id="staffSetupName" class="form-input" placeholder="e.g. Abigya Mesfin" required>
+              </div>
+              <div class="form-group">
+                <label for="staffSetupEmail" class="form-label">Work Email *</label>
+                <input type="email" id="staffSetupEmail" class="form-input" placeholder="admin@ethiomicrocredit.com" autocomplete="username" required>
+              </div>
+              <div class="form-group">
+                <label for="staffSetupBranch" class="form-label">Primary Branch *</label>
+                <input type="text" id="staffSetupBranch" class="form-input" value="Bole Bulbula Head Office (Main Service Center)" required>
+              </div>
+              <div class="form-group">
+                <label for="staffSetupPassword" class="form-label">Create Password (min 8 characters) *</label>
+                <input type="password" id="staffSetupPassword" class="form-input" minlength="8" placeholder="Minimum 8 characters" autocomplete="new-password" required>
+              </div>
+              <button id="staffSetupBtn" type="submit" class="btn btn-gold w-full">
+                Create Administrator Account &amp; Enter Portal
+              </button>
+            </form>
           </div>
         </div>
 
-        <!-- Controls Bar -->
-        <div class="staff-controls-bar">
-          <div class="staff-filter-tabs">
-            <button class="staff-filter-btn active" data-filter="all" data-i18n="staffBtnFilterAll">All Leads</button>
-            <button class="staff-filter-btn" data-filter="pending" data-i18n="staffBtnFilterPending">Under Review</button>
-            <button class="staff-filter-btn" data-filter="approved" data-i18n="staffBtnFilterApproved">Approved</button>
+        <!-- Staff Operations Dashboard (Shown once authenticated or in Preview Mode) -->
+        <div id="staffDashboardPanel">
+          <div id="staffSessionBar" class="staff-session-bar" style="display: none;">
+            <div>
+              <strong id="staffUserIdentity" class="text-emerald-800"></strong>
+              <span id="staffUserBranch" class="text-xs text-slate-600" style="margin-left: 0.4rem;"></span>
+            </div>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <button id="staffAddUserToggleBtn" type="button" class="btn btn-outline-sm" style="display: none;">
+                ➕ Add Staff
+              </button>
+              <button id="staffLogoutBtn" type="button" class="btn btn-outline-sm">
+                Sign Out
+              </button>
+            </div>
           </div>
 
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <input type="text" id="staffSearchInput" class="staff-search-input" placeholder="Search applicant, Ref ID...">
-            <button id="staffRefreshBtn" type="button" class="btn btn-outline-sm">
-              🔄 Refresh
-            </button>
-            <button id="staffExportBtn" type="button" class="btn btn-outline-sm" data-i18n="staffBtnExport">
-              📊 Export CSV
-            </button>
+          <!-- Admin-Only Create Staff Panel -->
+          <div id="staffCreateUserCard" class="staff-create-user-card" style="display: none;">
+            <div class="flex justify-between items-center mb-3">
+              <strong class="text-sm text-slate-900">Provision New Staff Account</strong>
+              <span id="staffUsersCountLabel" class="text-xs text-slate-500"></span>
+            </div>
+            <form id="staffCreateUserForm" class="contact-form" style="gap: 0.85rem;">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="newStaffName" class="form-label">Full Name *</label>
+                  <input type="text" id="newStaffName" class="form-input" placeholder="Selamawit Bekele" required>
+                </div>
+                <div class="form-group">
+                  <label for="newStaffEmail" class="form-label">Work Email *</label>
+                  <input type="email" id="newStaffEmail" class="form-input" placeholder="selamawit@ethiomicrocredit.com" required>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="newStaffRole" class="form-label">Role *</label>
+                  <select id="newStaffRole" class="form-select">
+                    <option value="Credit Officer">Credit Officer</option>
+                    <option value="Branch Manager">Branch Manager</option>
+                    <option value="Auditor">Auditor (Read-Only)</option>
+                    <option value="Administrator">Administrator</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="newStaffBranch" class="form-label">Branch *</label>
+                  <input type="text" id="newStaffBranch" class="form-input" value="Bole Bulbula Head Office" required>
+                </div>
+              </div>
+              <div class="form-row-2" style="align-items: end;">
+                <div class="form-group">
+                  <label for="newStaffPassword" class="form-label">Temporary Password (min 8 chars) *</label>
+                  <input type="password" id="newStaffPassword" class="form-input" minlength="8" required>
+                </div>
+                <button id="staffCreateUserBtn" type="submit" class="btn btn-primary-sm" style="height: 44px;">
+                  Create Staff Account
+                </button>
+              </div>
+            </form>
           </div>
-        </div>
 
-        <!-- Applications Table -->
-        <div class="staff-table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th data-i18n="staffTblRef">Ref ID</th>
-                <th data-i18n="staffTblApplicant">Applicant</th>
-                <th data-i18n="staffTblProduct">Facility</th>
-                <th data-i18n="staffTblAmount">Amount (ETB)</th>
-                <th data-i18n="staffTblTenor">Tenor</th>
-                <th data-i18n="staffTblBranch">Location</th>
-                <th data-i18n="staffTblStatus">Status</th>
-                <th data-i18n="staffTblActions">Action</th>
-              </tr>
-            </thead>
-            <tbody id="staffTableBody">
-              <!-- Dynamically populated by admin.js -->
-            </tbody>
-          </table>
+          <!-- Lead Metrics Strip -->
+          <div class="staff-stats-strip">
+            <div class="staff-s-box">
+              <span class="label" data-i18n="staffTotalApps">Total Inbound Apps</span>
+              <span id="staffStatTotal" class="val">4</span>
+            </div>
+            <div class="staff-s-box">
+              <span class="label" data-i18n="staffPendingReview">Under Review</span>
+              <span id="staffStatReview" class="val" style="color: #b45309;">2</span>
+            </div>
+            <div class="staff-s-box">
+              <span class="label" data-i18n="staffApproved">Approved</span>
+              <span id="staffStatApproved" class="val" style="color: #166534;">2</span>
+            </div>
+            <div class="staff-s-box">
+              <span class="label" data-i18n="staffDisbursedVal">Disbursed Capital</span>
+              <span id="staffStatDisbursed" class="val" style="color: var(--primary-700);">ETB 260,000</span>
+            </div>
+          </div>
+
+          <!-- Controls Bar -->
+          <div class="staff-controls-bar">
+            <div class="staff-filter-tabs">
+              <button class="staff-filter-btn active" data-filter="all" data-i18n="staffBtnFilterAll">All Leads</button>
+              <button class="staff-filter-btn" data-filter="pending" data-i18n="staffBtnFilterPending">Under Review</button>
+              <button class="staff-filter-btn" data-filter="approved" data-i18n="staffBtnFilterApproved">Approved</button>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <input type="text" id="staffSearchInput" class="staff-search-input" placeholder="Search applicant, Ref ID...">
+              <button id="staffRefreshBtn" type="button" class="btn btn-outline-sm">
+                🔄 Refresh
+              </button>
+              <button id="staffExportBtn" type="button" class="btn btn-outline-sm" data-i18n="staffBtnExport">
+                📊 Export CSV
+              </button>
+            </div>
+          </div>
+
+          <!-- Applications Table -->
+          <div class="staff-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="staffTblRef">Ref ID</th>
+                  <th data-i18n="staffTblApplicant">Applicant</th>
+                  <th data-i18n="staffTblProduct">Facility</th>
+                  <th data-i18n="staffTblAmount">Amount (ETB)</th>
+                  <th data-i18n="staffTblTenor">Tenor</th>
+                  <th data-i18n="staffTblBranch">Location</th>
+                  <th data-i18n="staffTblStatus">Status</th>
+                  <th data-i18n="staffTblActions">Action</th>
+                </tr>
+              </thead>
+              <tbody id="staffTableBody">
+                <!-- Dynamically populated by admin.js -->
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 

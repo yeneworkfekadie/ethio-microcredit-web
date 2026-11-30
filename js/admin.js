@@ -1,7 +1,16 @@
 // DIGAF Microcredit - Staff Credit Portal & Inbound Lead Management System
 import { DIGAF_DATA } from "./data.js";
 import { currentLanguage } from "./i18n.js";
-import { fetchLoanApplications, patchLoanApplicationStatus } from "./api.js";
+import {
+  createStaffUser,
+  fetchLoanApplications,
+  fetchStaffSession,
+  fetchStaffUsers,
+  loginStaff,
+  logoutStaff,
+  patchLoanApplicationStatus,
+  setupInitialAdmin,
+} from "./api.js";
 
 export function escapeHtml(value) {
   return String(value ?? "")
@@ -23,19 +32,21 @@ export function getStatusBadgeHTML(status) {
 
 export class StaffPortalManager {
   constructor() {
-    this.applications = [...DIGAF_DATA.sampleApplications];
+    this.applications = [];
     this.activeFilter = "all";
     this.searchQuery = "";
     this.selectedApp = null;
     this.isLiveDb = false;
+    this.previewMode = false;
+    this.currentUser = null;
+    this.needsSetup = false;
+    this.authConfigured = true;
     this.init();
   }
 
   init() {
     this.bindEvents();
-    this.renderStats();
-    this.renderTable();
-    this.loadApplications({ silent: true });
+    this.checkSession({ silent: true });
 
     document.addEventListener("languageChanged", () => {
       this.renderTable();
@@ -54,38 +65,195 @@ export class StaffPortalManager {
     } else if (state === "loading") {
       badge.style.background = "#e0f2fe";
       badge.style.color = "#0369a1";
+    } else if (state === "locked") {
+      badge.style.background = "#e2e8f0";
+      badge.style.color = "#334155";
     } else {
       badge.style.background = "#fef3c7";
       badge.style.color = "#92400e";
     }
   }
 
+  renderPortalView() {
+    const authPanel = document.getElementById("staffAuthPanel");
+    const dashboardPanel = document.getElementById("staffDashboardPanel");
+    const loginForm = document.getElementById("staffLoginForm");
+    const setupForm = document.getElementById("staffSetupForm");
+    const authHeading = document.getElementById("staffAuthHeading");
+    const authSubheading = document.getElementById("staffAuthSubheading");
+    const authAlert = document.getElementById("staffAuthAlert");
+    const sessionBar = document.getElementById("staffSessionBar");
+    const userIdentity = document.getElementById("staffUserIdentity");
+    const userBranch = document.getElementById("staffUserBranch");
+    const addUserToggleBtn = document.getElementById("staffAddUserToggleBtn");
+    const logoutBtn = document.getElementById("staffLogoutBtn");
+    const createUserCard = document.getElementById("staffCreateUserCard");
+
+    if (this.previewMode) {
+      if (authPanel) authPanel.style.display = "none";
+      if (dashboardPanel) dashboardPanel.style.display = "block";
+      if (sessionBar) sessionBar.style.display = "flex";
+      if (userIdentity) userIdentity.textContent = "Preview Mode (Sample Data)";
+      if (userBranch) userBranch.textContent = "Connect PostgreSQL + JWT_SECRET on Vercel for live staff auth";
+      if (addUserToggleBtn) addUserToggleBtn.style.display = "none";
+      if (logoutBtn) logoutBtn.style.display = "none";
+      if (createUserCard) createUserCard.style.display = "none";
+      this.renderStats();
+      this.renderTable();
+      return;
+    }
+
+    if (!this.currentUser) {
+      if (authPanel) authPanel.style.display = "block";
+      if (dashboardPanel) dashboardPanel.style.display = "none";
+      if (createUserCard) createUserCard.style.display = "none";
+
+      if (authAlert) {
+        if (!this.authConfigured) {
+          authAlert.style.display = "block";
+          authAlert.textContent = "JWT_SECRET is not set on the server yet. Add JWT_SECRET in Vercel Project Environment Variables and redeploy.";
+        } else {
+          authAlert.style.display = "none";
+        }
+      }
+
+      if (this.needsSetup) {
+        if (authHeading) authHeading.textContent = "Initial Administrator Setup";
+        if (authSubheading) authSubheading.textContent = "No staff accounts exist yet. Create the first Administrator account to secure the Credit Operations Portal.";
+        if (loginForm) loginForm.style.display = "none";
+        if (setupForm) setupForm.style.display = "flex";
+      } else {
+        if (authHeading) authHeading.textContent = "Staff Portal Sign In";
+        if (authSubheading) authSubheading.textContent = "Authorized Ethio Microcredit personnel only. Protected by encrypted session cookies & NBE audit logging.";
+        if (loginForm) loginForm.style.display = "flex";
+        if (setupForm) setupForm.style.display = "none";
+      }
+      return;
+    }
+
+    if (authPanel) authPanel.style.display = "none";
+    if (dashboardPanel) dashboardPanel.style.display = "block";
+    if (sessionBar) sessionBar.style.display = "flex";
+    if (logoutBtn) logoutBtn.style.display = "inline-flex";
+    if (userIdentity) {
+      userIdentity.textContent = `${this.currentUser.fullName} · ${this.currentUser.role}`;
+    }
+    if (userBranch) {
+      userBranch.textContent = `(${this.currentUser.branch})`;
+    }
+    if (addUserToggleBtn) {
+      addUserToggleBtn.style.display =
+        this.currentUser.role === "Administrator" ? "inline-flex" : "none";
+    }
+    if (this.currentUser.role !== "Administrator" && createUserCard) {
+      createUserCard.style.display = "none";
+    }
+  }
+
+  async checkSession({ silent = false } = {}) {
+    this.setDbBadge("loading", "Checking Session...");
+    try {
+      const session = await fetchStaffSession();
+      this.isLiveDb = true;
+      this.previewMode = false;
+      this.needsSetup = Boolean(session.needsSetup);
+      this.authConfigured = session.authConfigured !== false;
+      this.currentUser = session.authenticated ? session.user : null;
+
+      if (this.currentUser) {
+        this.setDbBadge("live", "Live PostgreSQL · Authenticated");
+        this.renderPortalView();
+        await this.loadApplications({ silent: true });
+      } else {
+        this.applications = [];
+        this.setDbBadge(
+          "locked",
+          this.needsSetup ? "Setup Required" : "Locked · Sign In Required"
+        );
+        this.renderPortalView();
+      }
+    } catch (err) {
+      const isUnconfigured = err?.status === 503;
+      const isNetworkOffline = !err?.status || err?.name === "TypeError";
+      if (isUnconfigured || isNetworkOffline) {
+        this.isLiveDb = false;
+        this.previewMode = true;
+        this.currentUser = null;
+        this.applications = [...DIGAF_DATA.sampleApplications];
+        this.setDbBadge(
+          "fallback",
+          isUnconfigured ? "Preview Mode (DB Not Configured)" : "Preview Mode (API Offline)"
+        );
+        this.renderPortalView();
+        if (!silent) {
+          this.showToast("Database not configured yet — showing local preview mode.");
+        }
+      } else {
+        this.setDbBadge("locked", "Session Check Failed");
+        if (!silent) {
+          this.showToast(err.message || "Unable to verify Staff Portal session.");
+        }
+      }
+    }
+  }
+
   async loadApplications({ silent = false } = {}) {
+    if (this.previewMode) {
+      this.renderStats();
+      this.renderTable();
+      return;
+    }
+
+    if (!this.currentUser) {
+      this.renderPortalView();
+      return;
+    }
+
     this.setDbBadge("loading", "Syncing...");
     try {
       const records = await fetchLoanApplications();
       this.applications = records;
       this.isLiveDb = true;
-      this.setDbBadge("live", "Live PostgreSQL");
+      this.setDbBadge("live", "Live PostgreSQL · Authenticated");
       this.renderStats();
       this.renderTable();
       if (!silent) {
         this.showToast(`Loaded ${records.length} application(s) from PostgreSQL.`);
       }
     } catch (err) {
-      this.isLiveDb = false;
-      const isUnconfigured = err?.status === 503;
-      this.setDbBadge(
-        "fallback",
-        isUnconfigured ? "Preview Mode (DB Not Configured)" : "Preview Mode (API Offline)"
-      );
-      if (!silent) {
-        this.showToast(
-          isUnconfigured
-            ? "Database not configured yet — showing local preview leads."
-            : "Could not reach backend API — showing local preview leads."
-        );
+      if (err?.status === 401) {
+        this.currentUser = null;
+        this.applications = [];
+        this.setDbBadge("locked", "Session Expired · Sign In");
+        this.renderPortalView();
+        if (!silent) {
+          this.showToast("Your staff session expired. Please sign in again.");
+        }
+        return;
       }
+
+      if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
+        this.isLiveDb = false;
+        this.previewMode = true;
+        this.applications = [...DIGAF_DATA.sampleApplications];
+        this.setDbBadge("fallback", "Preview Mode");
+        this.renderPortalView();
+      } else if (!silent) {
+        this.showToast(err.message || "Failed to load loan applications.");
+      }
+    }
+  }
+
+  async refreshStaffCount() {
+    const label = document.getElementById("staffUsersCountLabel");
+    if (!label || !this.currentUser || !["Administrator", "Auditor"].includes(this.currentUser.role)) {
+      return;
+    }
+    try {
+      const users = await fetchStaffUsers();
+      label.textContent = `${users.length} active staff account(s)`;
+    } catch {
+      label.textContent = "";
     }
   }
 
@@ -100,6 +268,11 @@ export class StaffPortalManager {
     const approveBtn = document.getElementById("staffActionApproveBtn");
     const rejectBtn = document.getElementById("staffActionRejectBtn");
     const saveReviewBtn = document.getElementById("staffSaveReviewBtn");
+    const loginForm = document.getElementById("staffLoginForm");
+    const setupForm = document.getElementById("staffSetupForm");
+    const logoutBtn = document.getElementById("staffLogoutBtn");
+    const addUserToggleBtn = document.getElementById("staffAddUserToggleBtn");
+    const createUserForm = document.getElementById("staffCreateUserForm");
 
     if (portalBtn) {
       portalBtn.addEventListener("click", () => this.openPortal());
@@ -111,6 +284,132 @@ export class StaffPortalManager {
 
     if (closeDetailBtn) {
       closeDetailBtn.addEventListener("click", () => this.closeDetailModal());
+    }
+
+    if (loginForm) {
+      loginForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = document.getElementById("staffLoginEmail")?.value.trim() || "";
+        const password = document.getElementById("staffLoginPassword")?.value || "";
+        const btn = document.getElementById("staffLoginBtn");
+        const origText = btn ? btn.textContent : "";
+
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Signing in...";
+        }
+
+        try {
+          const res = await loginStaff({ email, password });
+          this.currentUser = res.user;
+          this.needsSetup = false;
+          const pwdInput = document.getElementById("staffLoginPassword");
+          if (pwdInput) pwdInput.value = "";
+          this.renderPortalView();
+          await this.loadApplications({ silent: true });
+          this.showToast(`Welcome back, ${res.user.fullName}.`);
+        } catch (err) {
+          this.showToast(err.message || "Invalid email or password.");
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = origText;
+          }
+        }
+      });
+    }
+
+    if (setupForm) {
+      setupForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fullName = document.getElementById("staffSetupName")?.value.trim() || "";
+        const email = document.getElementById("staffSetupEmail")?.value.trim() || "";
+        const branch = document.getElementById("staffSetupBranch")?.value.trim() || "";
+        const password = document.getElementById("staffSetupPassword")?.value || "";
+        const btn = document.getElementById("staffSetupBtn");
+        const origText = btn ? btn.textContent : "";
+
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Creating Account...";
+        }
+
+        try {
+          const res = await setupInitialAdmin({ fullName, email, branch, password });
+          this.currentUser = res.user;
+          this.needsSetup = false;
+          const pwdInput = document.getElementById("staffSetupPassword");
+          if (pwdInput) pwdInput.value = "";
+          this.renderPortalView();
+          await this.loadApplications({ silent: true });
+          this.showToast(`Administrator account created for ${res.user.fullName}.`);
+        } catch (err) {
+          this.showToast(err.message || "Could not complete administrator setup.");
+          await this.checkSession({ silent: true });
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = origText;
+          }
+        }
+      });
+    }
+
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async () => {
+        try {
+          await logoutStaff();
+        } catch {
+          // ignore network errors on logout
+        }
+        this.currentUser = null;
+        this.applications = [];
+        this.closeDetailModal();
+        await this.checkSession({ silent: true });
+        this.showToast("Signed out of Staff Portal.");
+      });
+    }
+
+    if (addUserToggleBtn) {
+      addUserToggleBtn.addEventListener("click", () => {
+        const card = document.getElementById("staffCreateUserCard");
+        if (!card) return;
+        const willShow = card.style.display === "none" || !card.style.display;
+        card.style.display = willShow ? "block" : "none";
+        if (willShow) this.refreshStaffCount();
+      });
+    }
+
+    if (createUserForm) {
+      createUserForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fullName = document.getElementById("newStaffName")?.value.trim() || "";
+        const email = document.getElementById("newStaffEmail")?.value.trim() || "";
+        const role = document.getElementById("newStaffRole")?.value || "Credit Officer";
+        const branch = document.getElementById("newStaffBranch")?.value.trim() || "";
+        const password = document.getElementById("newStaffPassword")?.value || "";
+        const btn = document.getElementById("staffCreateUserBtn");
+        const origText = btn ? btn.textContent : "";
+
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Creating...";
+        }
+
+        try {
+          const res = await createStaffUser({ fullName, email, role, branch, password });
+          createUserForm.reset();
+          this.refreshStaffCount();
+          this.showToast(res.message || `Created ${role} account.`);
+        } catch (err) {
+          this.showToast(err.message || "Failed to create staff account.");
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = origText;
+          }
+        }
+      });
     }
 
     filterBtns.forEach(btn => {
@@ -192,6 +491,12 @@ export class StaffPortalManager {
           : `${successMessage} (Saved locally — connect PostgreSQL for persistence)`
       );
     } catch (err) {
+      if (err?.status === 401) {
+        this.closeDetailModal();
+        this.currentUser = null;
+        this.applications = [];
+        this.renderPortalView();
+      }
       this.showToast(err.message || "Failed to update application status.");
     } finally {
       if (approveBtn) approveBtn.disabled = false;
@@ -203,11 +508,10 @@ export class StaffPortalManager {
   openPortal() {
     const modal = document.getElementById("staffModal");
     if (modal) {
-      this.renderStats();
-      this.renderTable();
+      this.renderPortalView();
       modal.classList.add("active");
       document.body.classList.add("modal-open");
-      this.loadApplications({ silent: true });
+      this.checkSession({ silent: true });
     }
   }
 
@@ -220,6 +524,7 @@ export class StaffPortalManager {
   }
 
   addApplication(appData) {
+    if (!this.currentUser && !this.previewMode) return;
     const existingIndex = this.applications.findIndex(a => a.refId === appData.refId);
     if (existingIndex >= 0) {
       this.applications[existingIndex] = appData;
@@ -231,35 +536,32 @@ export class StaffPortalManager {
   }
 
   async updateAppStatus(refId, newStatus, notes = "") {
-    try {
-      const response = await patchLoanApplicationStatus(refId, newStatus, notes);
-      const updatedApp = response?.data;
-      const idx = this.applications.findIndex(a => a.refId === refId);
-      if (updatedApp) {
-        if (idx >= 0) this.applications[idx] = updatedApp;
-        else this.applications.unshift(updatedApp);
-      } else if (idx >= 0) {
-        this.applications[idx].status = newStatus;
-        this.applications[idx].underwriterNotes = notes;
+    if (this.previewMode) {
+      const app = this.applications.find(a => a.refId === refId);
+      if (app) {
+        app.status = newStatus;
+        app.underwriterNotes = notes;
+        this.renderStats();
+        this.renderTable();
       }
-      this.isLiveDb = true;
-      this.setDbBadge("live", "Live PostgreSQL");
-      this.renderStats();
-      this.renderTable();
-      return { persisted: true };
-    } catch (err) {
-      if (err?.status === 503 || !err?.status || err?.name === "TypeError") {
-        const app = this.applications.find(a => a.refId === refId);
-        if (app) {
-          app.status = newStatus;
-          app.underwriterNotes = notes;
-          this.renderStats();
-          this.renderTable();
-        }
-        return { persisted: false };
-      }
-      throw err;
+      return { persisted: false };
     }
+
+    const response = await patchLoanApplicationStatus(refId, newStatus, notes);
+    const updatedApp = response?.data;
+    const idx = this.applications.findIndex(a => a.refId === refId);
+    if (updatedApp) {
+      if (idx >= 0) this.applications[idx] = updatedApp;
+      else this.applications.unshift(updatedApp);
+    } else if (idx >= 0) {
+      this.applications[idx].status = newStatus;
+      this.applications[idx].underwriterNotes = notes;
+    }
+    this.isLiveDb = true;
+    this.setDbBadge("live", "Live PostgreSQL · Authenticated");
+    this.renderStats();
+    this.renderTable();
+    return { persisted: true };
   }
 
   renderStats() {
@@ -372,6 +674,15 @@ export class StaffPortalManager {
     const notesInput = document.getElementById("detailNotesInput");
     if (notesInput) notesInput.value = app.underwriterNotes || "";
 
+    const isReadOnly = this.currentUser?.role === "Auditor";
+    if (statusSelect) statusSelect.disabled = isReadOnly;
+    if (notesInput) notesInput.disabled = isReadOnly;
+
+    ["staffActionRejectBtn", "staffActionApproveBtn", "staffSaveReviewBtn"].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) btn.style.display = isReadOnly ? "none" : "inline-flex";
+    });
+
     modal.classList.add("active");
   }
 
@@ -381,6 +692,11 @@ export class StaffPortalManager {
   }
 
   exportCSV() {
+    if (!this.currentUser && !this.previewMode) {
+      this.showToast("Please sign in to export applications.");
+      return;
+    }
+
     const headers = ["Ref ID", "Applicant Name", "Phone", "Email", "Location", "Product", "Amount (ETB)", "Tenor (Months)", "Monthly Income (ETB)", "Purpose", "Collateral", "Status", "Date"];
     const rows = this.applications.map(a => [
       a.refId,
@@ -412,6 +728,8 @@ export class StaffPortalManager {
   showToast(message) {
     const toast = document.createElement("div");
     toast.className = "digaf-toast";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
     toast.textContent = message;
     document.body.appendChild(toast);
     setTimeout(() => toast.classList.add("show"), 100);

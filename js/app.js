@@ -1129,6 +1129,13 @@ class AppManager {
       ? (appRecord.productNameAm || appRecord.productNameEn)
       : appRecord.productNameEn;
 
+    const thirdMetricLabel = Number.isFinite(appRecord.loanAmount)
+      ? "Requested Amount & Tenor"
+      : "Term & Servicing Branch";
+    const thirdMetricValue = Number.isFinite(appRecord.loanAmount)
+      ? `ETB ${new Intl.NumberFormat('en-US').format(appRecord.loanAmount)} (${escapeHtml(appRecord.termMonths)} mos)`
+      : `${escapeHtml(appRecord.termMonths)} mos · ${escapeHtml(appRecord.preferredBranch || 'Main Office')}`;
+
     container.innerHTML = `
       <div class="track-result-card">
         <div class="flex justify-between items-center mb-2" style="gap: 0.75rem; flex-wrap: wrap;">
@@ -1148,8 +1155,8 @@ class AppManager {
             <span class="font-semibold text-emerald-800">${escapeHtml(prodName)}</span>
           </div>
           <div>
-            <strong class="text-slate-500 block text-xs">Requested Amount & Tenor</strong>
-            <span class="font-bold text-slate-900">ETB ${new Intl.NumberFormat('en-US').format(appRecord.loanAmount)} (${escapeHtml(appRecord.termMonths)} mos)</span>
+            <strong class="text-slate-500 block text-xs">${thirdMetricLabel}</strong>
+            <span class="font-bold text-slate-900">${thirdMetricValue}</span>
           </div>
           <div>
             <strong class="text-slate-500 block text-xs">Assigned Officer</strong>

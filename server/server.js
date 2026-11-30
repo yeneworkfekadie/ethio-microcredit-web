@@ -8,6 +8,20 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import { metric } from '@vercel/functions';
 import { ensureDatabaseReady, hasDatabaseConfig } from './db/pool.js';
+import {
+  REVIEWER_ROLES,
+  STAFF_ROLES,
+  clearSessionCookie,
+  extractToken,
+  hasAuthSecret,
+  hashPassword,
+  mapStaffUserRow,
+  sanitizeApplicationForPublic,
+  setSessionCookie,
+  signSessionToken,
+  verifyPassword,
+  verifySessionToken,
+} from './auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,9 +41,12 @@ const ALLOWED_STATUSES = [
   'Rejected',
 ];
 
+const DUMMY_PASSWORD_HASH =
+  'scrypt$00000000000000000000000000000000$' + '0'.repeat(128);
+
 // Security & Utility Middlewares
 app.use(helmet());
-app.use(cors({ origin: '*' }));
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 if (!process.env.VERCEL) {
   app.use(morgan('dev'));
@@ -87,14 +104,84 @@ async function getDbOrRespond(res) {
   return ensureDatabaseReady();
 }
 
+async function resolveStaffSession(req, db) {
+  if (!hasAuthSecret()) return null;
+  const token = extractToken(req);
+  if (!token) return null;
+
+  const claims = verifySessionToken(token);
+  if (!claims?.sub) return null;
+
+  const userId = Number(claims.sub);
+  if (!Number.isInteger(userId) || userId <= 0) return null;
+
+  const result = await db.query(
+    `SELECT id, full_name, email, role, branch, is_active, created_at
+     FROM staff_users
+     WHERE id = $1`,
+    [userId]
+  );
+
+  const row = result.rows[0];
+  if (!row || !row.is_active) return null;
+  return mapStaffUserRow(row);
+}
+
+async function requireStaffAuth(req, res, next) {
+  try {
+    const db = await getDbOrRespond(res);
+    if (!db) return;
+
+    if (!hasAuthSecret()) {
+      return res.status(503).json({
+        success: false,
+        code: 'AUTH_NOT_CONFIGURED',
+        error: 'Staff authentication secret (JWT_SECRET) is not configured on the server.',
+      });
+    }
+
+    const user = await resolveStaffSession(req, db);
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        code: 'AUTH_REQUIRED',
+        error: 'Staff Portal authentication required. Please sign in.',
+      });
+    }
+
+    req.db = db;
+    req.staffUser = user;
+    return next();
+  } catch (err) {
+    console.error('Auth verification failed:', err);
+    return res.status(500).json({ success: false, error: 'Failed to verify staff session.' });
+  }
+}
+
+function requireStaffRole(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.staffUser || !allowedRoles.includes(req.staffUser.role)) {
+      return res.status(403).json({
+        success: false,
+        code: 'FORBIDDEN',
+        error: `Access denied. Required role: ${allowedRoles.join(' or ')}.`,
+      });
+    }
+    return next();
+  };
+}
+
 // Health Endpoint
 app.get('/api/health', async (_req, res) => {
+  const authConfigured = hasAuthSecret();
+
   if (!hasDatabaseConfig()) {
     return res.status(200).json({
       status: 'UP',
       service: 'Ethio Microcredit API Gateway',
       database: 'not_configured',
       storageMode: 'unconfigured',
+      authConfigured,
       timestamp: new Date().toISOString(),
       version: '1.0.0',
       nbeComplianceStatus: 'VERIFIED',
@@ -109,6 +196,7 @@ app.get('/api/health', async (_req, res) => {
       service: 'Ethio Microcredit API Gateway',
       database: 'connected',
       storageMode: 'postgresql',
+      authConfigured,
       timestamp: new Date().toISOString(),
       version: '1.0.0',
       nbeComplianceStatus: 'VERIFIED',
@@ -119,6 +207,7 @@ app.get('/api/health', async (_req, res) => {
       status: 'DEGRADED',
       service: 'Ethio Microcredit API Gateway',
       database: 'error',
+      authConfigured,
       error: 'Database connection failed',
       timestamp: new Date().toISOString(),
       version: '1.0.0',
@@ -126,8 +215,117 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// GET Loan Applications
-app.get('/api/v1/loan-applications', async (req, res) => {
+// =========================================================================
+// STAFF AUTHENTICATION & USER MANAGEMENT
+// =========================================================================
+
+app.get('/api/v1/auth/me', async (req, res) => {
+  try {
+    const db = await getDbOrRespond(res);
+    if (!db) return;
+
+    const countResult = await db.query(`SELECT COUNT(*)::int AS count FROM staff_users`);
+    const needsSetup = (countResult.rows[0]?.count || 0) === 0;
+    const authConfigured = hasAuthSecret();
+    const user = authConfigured ? await resolveStaffSession(req, db) : null;
+
+    return res.json({
+      success: true,
+      authenticated: Boolean(user),
+      needsSetup,
+      authConfigured,
+      user,
+    });
+  } catch (err) {
+    console.error('Failed to read auth session:', err);
+    return res.status(500).json({ success: false, error: 'Failed to check staff session.' });
+  }
+});
+
+// One-time initial Administrator setup (only permitted when staff_users table is empty)
+app.post('/api/v1/auth/setup', async (req, res) => {
+  let outcome = 'success';
+  let client;
+
+  try {
+    const db = await getDbOrRespond(res);
+    if (!db) return;
+
+    if (!hasAuthSecret()) {
+      outcome = 'config_error';
+      return res.status(503).json({
+        success: false,
+        code: 'AUTH_NOT_CONFIGURED',
+        error: 'Set JWT_SECRET in your server / Vercel environment variables before creating staff accounts.',
+      });
+    }
+
+    const body = req.body || {};
+    const fullName = String(body.fullName || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+    const branch = String(body.branch || 'Bole Bulbula Head Office (Main Service Center)').trim();
+    const password = String(body.password || '');
+
+    if (!fullName || !email.includes('@') || password.length < 8) {
+      outcome = 'validation_error';
+      return res.status(400).json({
+        success: false,
+        error: 'Provide full name, valid work email, and a password of at least 8 characters.',
+      });
+    }
+
+    const passwordHash = await hashPassword(password);
+    client = await db.connect();
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(8421001)');
+
+    const existing = await client.query(`SELECT COUNT(*)::int AS count FROM staff_users`);
+    if ((existing.rows[0]?.count || 0) > 0) {
+      await client.query('ROLLBACK');
+      outcome = 'already_configured';
+      return res.status(403).json({
+        success: false,
+        code: 'SETUP_COMPLETED',
+        error: 'Initial staff administrator already exists. Please sign in.',
+      });
+    }
+
+    const inserted = await client.query(
+      `INSERT INTO staff_users (full_name, email, password_hash, role, branch)
+       VALUES ($1, $2, $3, 'Administrator', $4)
+       RETURNING id, full_name, email, role, branch, is_active, created_at`,
+      [fullName, email, passwordHash, branch]
+    );
+
+    await client.query('COMMIT');
+
+    const user = mapStaffUserRow(inserted.rows[0]);
+    const token = signSessionToken(user);
+    setSessionCookie(res, req, token);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Initial Administrator account created and signed in.',
+      user,
+    });
+  } catch (err) {
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // ignore rollback error
+      }
+    }
+    outcome = 'error';
+    console.error('Staff setup failed:', err);
+    return res.status(500).json({ success: false, error: 'Failed to create initial staff account.' });
+  } finally {
+    if (client) client.release();
+    metric('staff_auth.setup', 1, { outcome });
+  }
+});
+
+app.post('/api/v1/auth/login', async (req, res) => {
   const startedAt = performance.now();
   let outcome = 'success';
 
@@ -135,6 +333,166 @@ app.get('/api/v1/loan-applications', async (req, res) => {
     const db = await getDbOrRespond(res);
     if (!db) return;
 
+    if (!hasAuthSecret()) {
+      outcome = 'config_error';
+      return res.status(503).json({
+        success: false,
+        code: 'AUTH_NOT_CONFIGURED',
+        error: 'Set JWT_SECRET in your server / Vercel environment variables to enable Staff Portal login.',
+      });
+    }
+
+    const body = req.body || {};
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
+
+    if (!email || !password) {
+      outcome = 'validation_error';
+      return res.status(400).json({
+        success: false,
+        error: 'Email and password are required.',
+      });
+    }
+
+    const result = await db.query(
+      `SELECT id, full_name, email, password_hash, role, branch, is_active, created_at
+       FROM staff_users
+       WHERE LOWER(email) = LOWER($1)`,
+      [email]
+    );
+
+    const row = result.rows[0];
+    const passwordOk = row
+      ? await verifyPassword(password, row.password_hash)
+      : await verifyPassword(password, DUMMY_PASSWORD_HASH);
+
+    if (!row || !passwordOk) {
+      outcome = 'invalid_credentials';
+      return res.status(401).json({
+        success: false,
+        error: 'Invalid email or password.',
+      });
+    }
+
+    if (!row.is_active) {
+      outcome = 'inactive_account';
+      return res.status(403).json({
+        success: false,
+        error: 'This staff account has been deactivated. Contact an Administrator.',
+      });
+    }
+
+    const user = mapStaffUserRow(row);
+    const token = signSessionToken(user);
+    setSessionCookie(res, req, token);
+
+    return res.json({
+      success: true,
+      message: `Signed in as ${user.fullName} (${user.role}).`,
+      user,
+    });
+  } catch (err) {
+    outcome = 'error';
+    console.error('Staff login failed:', err);
+    return res.status(500).json({ success: false, error: 'Authentication failed.' });
+  } finally {
+    metric('staff_auth.login', 1, { outcome });
+    metric('db.query.duration_ms', performance.now() - startedAt, {
+      operation: 'staff_login',
+      outcome,
+    });
+  }
+});
+
+app.post('/api/v1/auth/logout', (req, res) => {
+  clearSessionCookie(res, req);
+  return res.json({ success: true, message: 'Signed out.' });
+});
+
+app.get(
+  '/api/v1/auth/users',
+  requireStaffAuth,
+  requireStaffRole('Administrator', 'Auditor'),
+  async (req, res) => {
+    try {
+      const result = await req.db.query(
+        `SELECT id, full_name, email, role, branch, is_active, created_at
+         FROM staff_users
+         ORDER BY created_at DESC`
+      );
+      return res.json({
+        success: true,
+        data: result.rows.map(mapStaffUserRow),
+      });
+    } catch (err) {
+      console.error('Failed to list staff users:', err);
+      return res.status(500).json({ success: false, error: 'Failed to load staff accounts.' });
+    }
+  }
+);
+
+app.post(
+  '/api/v1/auth/users',
+  requireStaffAuth,
+  requireStaffRole('Administrator'),
+  async (req, res) => {
+    try {
+      const body = req.body || {};
+      const fullName = String(body.fullName || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      const branch = String(body.branch || 'Bole Bulbula Head Office (Main Service Center)').trim();
+      const role = STAFF_ROLES.includes(body.role) ? body.role : 'Credit Officer';
+      const password = String(body.password || '');
+
+      if (!fullName || !email.includes('@') || password.length < 8) {
+        return res.status(400).json({
+          success: false,
+          error: 'Provide full name, valid work email, and a password of at least 8 characters.',
+        });
+      }
+
+      const duplicate = await req.db.query(
+        `SELECT id FROM staff_users WHERE LOWER(email) = LOWER($1)`,
+        [email]
+      );
+      if (duplicate.rowCount > 0) {
+        return res.status(409).json({
+          success: false,
+          error: 'A staff account with this email already exists.',
+        });
+      }
+
+      const passwordHash = await hashPassword(password);
+      const inserted = await req.db.query(
+        `INSERT INTO staff_users (full_name, email, password_hash, role, branch)
+         VALUES ($1, $2, $3, $4::user_role, $5)
+         RETURNING id, full_name, email, role, branch, is_active, created_at`,
+        [fullName, email, passwordHash, role, branch]
+      );
+
+      return res.status(201).json({
+        success: true,
+        message: `Created ${role} account for ${fullName}.`,
+        user: mapStaffUserRow(inserted.rows[0]),
+      });
+    } catch (err) {
+      console.error('Failed to create staff user:', err);
+      return res.status(500).json({ success: false, error: 'Failed to create staff user.' });
+    }
+  }
+);
+
+// =========================================================================
+// LOAN APPLICATIONS (Protected Staff List/Review + Public Intake & Masked Track)
+// =========================================================================
+
+// GET Loan Applications (Protected: authenticated staff only)
+app.get('/api/v1/loan-applications', requireStaffAuth, async (req, res) => {
+  const startedAt = performance.now();
+  let outcome = 'success';
+
+  try {
+    const db = req.db;
     const { status, branch, search } = req.query;
     const conditions = [];
     const params = [];
@@ -195,7 +553,7 @@ app.get('/api/v1/loan-applications', async (req, res) => {
   }
 });
 
-// GET Single Loan Application by Reference ID
+// GET Single Loan Application by Reference ID (Public returns masked status; Staff returns full record)
 app.get('/api/v1/loan-applications/:refId', async (req, res) => {
   const startedAt = performance.now();
   let outcome = 'success';
@@ -220,9 +578,12 @@ app.get('/api/v1/loan-applications/:refId', async (req, res) => {
       return res.status(404).json({ success: false, error: 'Application not found.' });
     }
 
+    const mapped = mapApplicationRow(result.rows[0]);
+    const staffUser = await resolveStaffSession(req, db);
+
     return res.json({
       success: true,
-      data: mapApplicationRow(result.rows[0]),
+      data: staffUser ? mapped : sanitizeApplicationForPublic(mapped),
     });
   } catch (err) {
     outcome = 'error';
@@ -236,7 +597,7 @@ app.get('/api/v1/loan-applications/:refId', async (req, res) => {
   }
 });
 
-// POST Loan Application
+// POST Loan Application (Public intake)
 app.post('/api/v1/loan-applications', async (req, res) => {
   const startedAt = performance.now();
   let outcome = 'success';
@@ -353,104 +714,110 @@ app.post('/api/v1/loan-applications', async (req, res) => {
   }
 });
 
-// PATCH Status
-app.patch('/api/v1/loan-applications/:refId/status', async (req, res) => {
-  const startedAt = performance.now();
-  let outcome = 'success';
-  const requestedStatus = String(req.body?.status || '').trim();
+// PATCH Status (Protected: Administrator, Credit Officer, Branch Manager)
+app.patch(
+  '/api/v1/loan-applications/:refId/status',
+  requireStaffAuth,
+  requireStaffRole(...REVIEWER_ROLES),
+  async (req, res) => {
+    const startedAt = performance.now();
+    let outcome = 'success';
+    const requestedStatus = String(req.body?.status || '').trim();
 
-  if (!ALLOWED_STATUSES.includes(requestedStatus)) {
-    return res.status(400).json({
-      success: false,
-      error: `Invalid status. Allowed values: ${ALLOWED_STATUSES.join(', ')}`,
-    });
-  }
-
-  let client;
-  try {
-    const db = await getDbOrRespond(res);
-    if (!db) return;
-
-    const { refId } = req.params;
-    const notes = req.body?.notes !== undefined ? String(req.body.notes).trim() : null;
-    const clientIp = (req.headers['x-forwarded-for'] || req.ip || '').toString().split(',')[0].trim();
-
-    client = await db.connect();
-    await client.query('BEGIN');
-
-    const existing = await client.query(
-      `SELECT * FROM loan_applications WHERE ref_id = $1 FOR UPDATE`,
-      [refId]
-    );
-
-    if (existing.rowCount === 0) {
-      await client.query('ROLLBACK');
-      outcome = 'not_found';
-      return res.status(404).json({ success: false, error: 'Application not found.' });
+    if (!ALLOWED_STATUSES.includes(requestedStatus)) {
+      return res.status(400).json({
+        success: false,
+        error: `Invalid status. Allowed values: ${ALLOWED_STATUSES.join(', ')}`,
+      });
     }
 
-    const prevRow = existing.rows[0];
-    const updated = await client.query(
-      `UPDATE loan_applications
-       SET status = $1::loan_status,
-           underwriter_notes = COALESCE($2, underwriter_notes),
-           updated_at = CURRENT_TIMESTAMP
-       WHERE ref_id = $3
-       RETURNING *`,
-      [requestedStatus, notes, refId]
-    );
+    let client;
+    try {
+      const db = req.db;
+      const { refId } = req.params;
+      const notes = req.body?.notes !== undefined ? String(req.body.notes).trim() : null;
+      const clientIp = (req.headers['x-forwarded-for'] || req.ip || '').toString().split(',')[0].trim();
 
-    await client.query(
-      `INSERT INTO compliance_audit_logs (ref_id, action, previous_state, new_state, ip_address)
-       VALUES ($1, 'STATUS_UPDATED', $2, $3, $4)`,
-      [
-        refId,
-        JSON.stringify({ status: prevRow.status, notes: prevRow.underwriter_notes || null }),
-        JSON.stringify({ status: requestedStatus, notes }),
-        clientIp || null,
-      ]
-    );
+      client = await db.connect();
+      await client.query('BEGIN');
 
-    await client.query('COMMIT');
+      const existing = await client.query(
+        `SELECT * FROM loan_applications WHERE ref_id = $1 FOR UPDATE`,
+        [refId]
+      );
 
-    const enriched = await db.query(
-      `SELECT
-        la.*,
-        lp.title_en AS product_title_en,
-        lp.title_am AS product_title_am
-       FROM loan_applications la
-       LEFT JOIN loan_products lp ON la.product_id = lp.id
-       WHERE la.ref_id = $1`,
-      [refId]
-    );
-
-    return res.json({
-      success: true,
-      message: `Application ${refId} status updated to ${requestedStatus}`,
-      data: mapApplicationRow(enriched.rows[0] || updated.rows[0]),
-    });
-  } catch (err) {
-    if (client) {
-      try {
+      if (existing.rowCount === 0) {
         await client.query('ROLLBACK');
-      } catch {
-        // ignore rollback error
+        outcome = 'not_found';
+        return res.status(404).json({ success: false, error: 'Application not found.' });
       }
-    }
-    outcome = 'error';
-    console.error('Failed to update application status:', err);
-    return res.status(500).json({ success: false, error: 'Failed to update application status.' });
-  } finally {
-    if (client) client.release();
-    metric('loan_applications.status_updated', 1, { outcome, status: requestedStatus });
-    metric('db.query.duration_ms', performance.now() - startedAt, {
-      operation: 'update_application_status',
-      outcome,
-    });
-  }
-});
 
-// POST Contact Inquiries
+      const prevRow = existing.rows[0];
+      const updated = await client.query(
+        `UPDATE loan_applications
+         SET status = $1::loan_status,
+             underwriter_notes = COALESCE($2, underwriter_notes),
+             assigned_officer_id = $3,
+             assigned_officer = $4,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE ref_id = $5
+         RETURNING *`,
+        [requestedStatus, notes, req.staffUser.id, req.staffUser.fullName, refId]
+      );
+
+      await client.query(
+        `INSERT INTO compliance_audit_logs (ref_id, actor_id, action, previous_state, new_state, ip_address)
+         VALUES ($1, $2, 'STATUS_UPDATED', $3, $4, $5)`,
+        [
+          refId,
+          req.staffUser.id,
+          JSON.stringify({ status: prevRow.status, notes: prevRow.underwriter_notes || null }),
+          JSON.stringify({ status: requestedStatus, notes, reviewedBy: req.staffUser.email }),
+          clientIp || null,
+        ]
+      );
+
+      await client.query('COMMIT');
+
+      const enriched = await db.query(
+        `SELECT
+          la.*,
+          lp.title_en AS product_title_en,
+          lp.title_am AS product_title_am
+         FROM loan_applications la
+         LEFT JOIN loan_products lp ON la.product_id = lp.id
+         WHERE la.ref_id = $1`,
+        [refId]
+      );
+
+      return res.json({
+        success: true,
+        message: `Application ${refId} status updated to ${requestedStatus}`,
+        data: mapApplicationRow(enriched.rows[0] || updated.rows[0]),
+      });
+    } catch (err) {
+      if (client) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          // ignore rollback error
+        }
+      }
+      outcome = 'error';
+      console.error('Failed to update application status:', err);
+      return res.status(500).json({ success: false, error: 'Failed to update application status.' });
+    } finally {
+      if (client) client.release();
+      metric('loan_applications.status_updated', 1, { outcome, status: requestedStatus });
+      metric('db.query.duration_ms', performance.now() - startedAt, {
+        operation: 'update_application_status',
+        outcome,
+      });
+    }
+  }
+);
+
+// POST Contact Inquiries (Public)
 app.post('/api/v1/inquiries', async (req, res) => {
   const startedAt = performance.now();
   let outcome = 'success';

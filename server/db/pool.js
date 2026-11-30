@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { attachDatabasePool } from '@vercel/functions';
+import { hashPassword } from '../auth.js';
 
 let pool = null;
 let initPromise = null;
@@ -362,6 +363,26 @@ async function bootstrapDatabase(db) {
       `INSERT INTO app_metadata (key, value) VALUES ('initial_seed_done', 'true')
        ON CONFLICT (key) DO NOTHING`
     );
+  }
+
+  const adminPass = (process.env.STAFF_ADMIN_PASSWORD || '').trim();
+  if (adminPass) {
+    const staffCount = await db.query(`SELECT COUNT(*)::int AS count FROM staff_users`);
+    if (staffCount.rows[0]?.count === 0) {
+      const adminEmail = (process.env.STAFF_ADMIN_EMAIL || 'admin@ethiomicrocredit.com').trim().toLowerCase();
+      const passwordHash = await hashPassword(adminPass);
+      await db.query(
+        `INSERT INTO staff_users (full_name, email, password_hash, role, branch)
+         VALUES ($1, $2, $3, 'Administrator', $4)
+         ON CONFLICT (email) DO NOTHING`,
+        [
+          'System Administrator',
+          adminEmail,
+          passwordHash,
+          'Bole Bulbula Head Office (Main Service Center)',
+        ]
+      );
+    }
   }
 }
 

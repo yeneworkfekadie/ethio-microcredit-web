@@ -11,6 +11,7 @@ export class ApiError extends Error {
 
 async function apiRequest(path, options = {}) {
   const response = await fetch(path, {
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       ...(options.headers || {}),
@@ -34,6 +35,42 @@ async function apiRequest(path, options = {}) {
   }
 
   return payload;
+}
+
+export async function fetchStaffSession() {
+  return apiRequest('/api/v1/auth/me');
+}
+
+export async function setupInitialAdmin(payload) {
+  return apiRequest('/api/v1/auth/setup', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function loginStaff(credentials) {
+  return apiRequest('/api/v1/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(credentials),
+  });
+}
+
+export async function logoutStaff() {
+  return apiRequest('/api/v1/auth/logout', {
+    method: 'POST',
+  });
+}
+
+export async function fetchStaffUsers() {
+  const res = await apiRequest('/api/v1/auth/users');
+  return res.data || [];
+}
+
+export async function createStaffUser(payload) {
+  return apiRequest('/api/v1/auth/users', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function fetchLoanApplications(filters = {}) {
