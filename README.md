@@ -1,111 +1,114 @@
-﻿# Ethio Microcredit Providers S.C (ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ)
-### Official Enterprise Web Platform & Digital Financial Services
+# Ethio Microcredit Providers S.C (ኢትዮ የማይክሮክሬዲት አቅራቢዎች አ.ማ)
+### Official Web Platform, Bilingual Client Portal & Credit Operations System
 
+[![Live Preview](https://img.shields.io/badge/Live%20Preview-ethio--microcredit--web.vercel.app-0D4A36?style=for-the-badge&logo=vercel)](https://ethio-microcredit-web.vercel.app/)
 [![License: NBE Regulated](https://img.shields.io/badge/Regulated-National%20Bank%20of%20Ethiopia-0D4A36.svg)](https://nbe.gov.et/)
 [![Version](https://img.shields.io/badge/Version-1.0.0-D97706.svg)](https://github.com/yeneworkfekadie/ethio-microcredit-web)
-[![Security: TLS 1.3](https://img.shields.io/badge/Security-TLS%201.3%20%7C%20Cloudflare-0F172A.svg)](#security--governance)
+
+**Live Deployment:** [https://ethio-microcredit-web.vercel.app/](https://ethio-microcredit-web.vercel.app/)
 
 ---
 
 ## 📌 Overview
 
-**Ethio Microcredit Providers S.C** is a premier Ethiopian microfinance institution based in Addis Ababa (Refenti Building 2nd Floor, Bole Bulbula). The institution provides inclusive financial credit, SME expansion capital, agricultural seasonal financing, and women entrepreneurship funding across Ethiopia.
-
-This repository hosts the official, responsive, bilingual (English & Amharic) digital portal and credit operations system.
+**Ethio Microcredit Providers S.C** is an Ethiopian microfinance institution headquartered at Refenti Building 2nd Floor, Bole Bulbula, Addis Ababa. This repository hosts the bilingual (**English** & **አማርኛ**) public financial portal, interactive loan calculator, application tracker, and role-based Staff Operations Portal.
 
 ---
 
-## ✨ Key Features & Modules
+## ✨ Key Modules & Features
 
 ### 1. 🧮 Interactive Loan Calculator & Amortization Engine
-* **Dynamic Sliders:** Model loan amounts from **ETB 10,000 to ETB 2,000,000** and tenors from **1 to 36 months**.
-* **Reducing Balance Formula:** Calculates exact monthly installments, total interest payable, and one-time administrative fees.
-* **Full Amortization Schedule:** Month-by-month table of Principal, Interest, and Remaining Balance with a built-in **Print Schedule** trigger.
-* **Instant Application Pre-fill:** Direct transition from calculator terms into the intake wizard.
+* **Dynamic Range Sliders & Quick Presets:** Model financing from **ETB 5,000 to ETB 2,000,000** across **1 to 36 months**.
+* **Reducing Balance Calculations:** Computes monthly installments, total repayable amount, interest, and processing fees.
+* **Amortization Schedule Modal:** Full month-by-month breakdown (Principal, Interest, Remaining Balance) with print support and one-click handoff to the online application form.
 
-### 2. 🌍 Bilingual Engine (🇬🇧 English ⮀ 🇪🇹 አማርኛ)
-* Real-time zero-reload language switcher supporting complete localization across navigation, financial products, loan calculators, governance repositories, and application forms.
+### 2. 🌍 Full Bilingual Engine (`English` ↔ `አማርኛ`)
+* Zero-reload language toggle translating navigation, hero metrics, loan products, governance disclosures, news, branch directory, intake forms, and modals.
 
-### 3. 📦 Credit Product Catalog
-* **SME & Business Expansion Credit:** Working capital for retail, service, and commercial enterprises.
-* **Agricultural & Rural Microcredit:** Seasonal post-harvest balloon repayments for smallholders and cooperatives.
-* **Women Entrepreneurship Fund (WEF):** Concessional interest rates with peer group solidarity guarantees.
-* **Micro-Consumer & Salary Advance:** 24-hour express credit for salaried employees.
-* **Green Energy & Clean Tech Credit:** Subsidized financing for off-grid solar irrigation pumps and home systems.
+### 3. 📦 Credit Products & Application Tracker
+* **5 Tailored Credit Products:** SME & Business Expansion Credit, Agricultural & Rural Microcredit, Women Entrepreneurship Fund (WEF), Micro-Consumer & Salary Advance, and Green Energy & Clean Tech Credit.
+* **4-Step Digital Loan Intake:** Captures applicant profile, loan terms, income/collateral, and verification checks, issuing a live reference code (`EMC-YYYY-XXXX`).
+* **Track Application Status Modal:** Public borrowers can inspect masked real-time status and underwriter notes using their reference ID.
 
-### 4. 📑 Investor & Corporate Governance Center
-* **Filterable & Searchable Repository:** Audited Financial Statements, Corporate Governance Charters, ESG & Social Impact Reports, and National Bank of Ethiopia (NBE) Directives Disclosures.
-* **In-Browser Document Preview:** Executive summaries and official document downloads.
-* **Executive Leadership & Board Profiles:** Backgrounds, credentials, and governance roles.
+### 4. 📑 Governance Center & Executive Summary PDFs
+* Searchable, category-filtered disclosures (Financial Audits, Governance Charters, ESG & Impact, NBE Regulatory), board/leadership directory with SVG avatar fallbacks, and instant client-side PDF summary downloads (`js/pdf.js`).
 
-### 5. 📝 4-Step Digital Loan Application & Lead Routing
-* **Step 1:** Personal & Identification details (Kebele/Sub-city in Addis Ababa or Regional Hubs).
-* **Step 2:** Loan requirements & stated business purpose.
-* **Step 3:** Business revenue & collateral/guarantor classification.
-* **Step 4:** Cloudflare Turnstile human verification simulation and statutory NBE consent.
-* **Lead Dispatch:** Generates tracking reference (EMC-2025-XXXX) and routes directly to the underwriting queue.
-
-### 6. 🔐 Staff Credit Operations Portal (Turnkey CMS Demo)
-* **Real-Time Underwriting Dashboard:** Tracks inbound loan leads, review statuses, and disbursed capital.
-* **Underwriting Review Modal:** Inspect applicant profiles, approve for on-site assessment, or request supplemental documentation.
-* **CSV Lead Export:** Instant export of all applicant records to .csv.
-
----
-
-## 🛠️ Technology Architecture
-
-* **Frontend:** Modern Semantic HTML5, Vanilla JavaScript (ES6+ Modules)
-* **Design System & Styling:** Vanilla CSS3 (Custom Ethiopian Emerald & Warm Ochre Theme, Glassmorphism, CSS Grid, Flexbox)
-* **Typography:** Google Fonts (Outfit, Plus Jakarta Sans, Noto Sans Ethiopic)
-* **Security Layer:** TLS 1.3 / Cloudflare Turnstile human verification model
+### 5. 🔐 Staff Operations Portal & Customer Inquiries Inbox
+* **Role-Based Access Control (`scrypt` + HTTP-only JWT cookies):** Supports `Administrator`, `Branch Manager`, `Credit Officer`, and read-only `Auditor` accounts, plus one-time initial Administrator onboarding.
+* **Loan Underwriting & Inquiries Inbox:** Dedicated workspace tabs to review/update loan applications, triage and resolve direct customer inquiries (`Open`, `In Progress`, `Resolved`, `Closed`), audit state transitions, and export records to CSV.
+* **Abuse & Rate-Limit Controls:** Public submission endpoints combine honeypot traps, dwell-time checks, invisible bot verification, and persistent database-backed per-IP rate limiting.
 
 ---
 
 ## 📁 Repository Structure
 
-`
+```text
 ethio-microcredit-web/
-├── index.html              # Main application entry point & SEO metadata
+├── api/
+│   └── index.js            # Serverless Express handler entry point
 ├── css/
-│   └── styles.css          # Design system, animations, responsive breakpoints, print styles
+│   └── styles.css          # Theme variables, responsive layout, modals & print rules
 ├── js/
-│   ├── data.js             # Structured records (Products, Documents, Board, Branches, Leads)
-│   ├── i18n.js             # Bilingual dictionary engine (English <-> Amharic)
-│   ├── calculator.js       # Loan calculation & amortization schedule generator
-│   ├── admin.js            # Staff underwriting dashboard & lead manager
-│   └── app.js              # UI controller, modals, intake wizard, branch filter
-├── .gitignore              # Git ignore configuration
-└── README.md               # Documentation & system overview
-`
+│   ├── admin.js            # Staff Portal UI (Underwriting leads + Inquiries Inbox)
+│   ├── api.js              # Shared fetch wrapper & typed ApiError handling
+│   ├── app.js              # UI controller, wizards, trackers, PDF & fallback helpers
+│   ├── calculator.js       # Reducing-balance loan & schedule calculator
+│   ├── data.js             # Bilingual institutional catalog, branches & preview fixtures
+│   ├── i18n.js             # English & Amharic localization dictionary (243 keys)
+│   └── pdf.js              # Zero-dependency PDF 1.4 summary generator
+├── server/
+│   ├── auth.js             # Password hashing, JWT sessions & public masking helpers
+│   ├── security.js         # Honeypot, dwell timing, bot check & persistent rate limiter
+│   ├── server.js           # Express REST API (/api/health, /api/v1/*)
+│   └── db/
+│       ├── pool.js         # Pooled DB client + idempotent auto-bootstrap & seeding
+│       └── schema.sql      # PostgreSQL schema reference
+├── index.html              # Single-page entry point & modals
+├── package.json            # Root scripts (Vite + API server)
+├── vercel.json             # Production API rewrites
+└── vite.config.js          # Vite config with local /api proxy to port 5000
+```
 
 ---
 
 ## 🚀 Running Locally
 
-You can serve the web application locally using Python or any static HTTP server:
+Install dependencies from the project root:
 
-`ash
-# Using Python 3
-python -m http.server 8080
+```bash
+npm install
+```
 
-# Or using Node.js / npx
-npx serve .
-`
+Start both the Vite frontend (`http://localhost:8080`) and the Express API server (`http://localhost:5000`) together:
 
-Open your browser and navigate to:
-`
-http://localhost:8080
-`
+```bash
+npm run dev:all
+```
+
+Other useful scripts:
+
+```bash
+npm run dev       # Frontend dev server only (runs in Preview Mode without API/DB)
+npm run build     # Build production static bundle into dist/
+npm run preview   # Preview production dist/ bundle on port 8080
+npm run server    # Run Express API server standalone on port 5000
+```
+
+### Environment Variables (Full Persistence Mode)
+Copy `server/.env.example` to `.env` (or configure in your hosting dashboard):
+* `DATABASE_URL` — PostgreSQL connection string (tables auto-initialize on startup; without it, the app gracefully runs in Preview Mode)
+* `JWT_SECRET` — Cryptographic secret used to sign staff session cookies
+* `STAFF_ADMIN_PASSWORD` *(optional)* — Automatically seeds `admin@ethiomicrocredit.com` on first database bootstrap
 
 ---
 
 ## 🏢 Institutional Contact
 
 * **Headquarters:** Refenti Building 2nd Floor, Bole Bulbula, Addis Ababa, Ethiopia
-* **Phone / Hotline:** +251 11 667 8920 / 8920
+* **Phone / Hotline:** +251 11 667 8920 / Hotline `8920`
 * **Email:** credit@ethiomicrocredit.com | abigya.mesfin@ethiomicrocredit.com
 * **Regulatory Oversight:** Licensed and Supervised by the National Bank of Ethiopia (NBE) under Proclamation No. 626/2009.
 
 ---
 
-© 2025 Ethio Microcredit Providers S.C. All rights reserved.
+© 2026 Ethio Microcredit Providers S.C. All rights reserved.
